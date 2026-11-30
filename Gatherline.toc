@@ -36,4 +36,5 @@ Routing\PathJobs.lua
 Walk.lua
 Navigation.lua
 RouteEdit.lua
+News.lua
 Options.lua

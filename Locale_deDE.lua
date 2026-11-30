@@ -587,5 +587,13 @@ ns.TRANSLATIONS.deDE = {
     ["Opens the world map to change this route by hand: bend its ways with waypoints, move, add or take out stops, click your own order, or draw the loop yourself. Rebuild keeps what you changed."] = "Öffnet die Weltkarte, um die Route von Hand zu ändern: Wege mit Wegpunkten umbiegen, Halte verschieben, hinzufügen oder entfernen, eine eigene Reihenfolge anklicken oder die Runde selbst zeichnen. Neu erstellen behält deine Änderungen.",
     ["Draw it yourself"] = "Selbst zeichnen",
     ["Opens the world map: hold the left mouse button and draw the loop the way you want to ride it. The nodes you picked near your line become its stops, in the order you pass them."] = "Öffnet die Weltkarte: linke Maustaste halten und die Runde so zeichnen, wie du sie fahren willst. Die gewählten Vorkommen nahe deiner Linie werden zu Halten, in der Reihenfolge, in der du an ihnen vorbeikommst.",
+    -- Was ist neu (1.11.0)
+    ["Gatherline: what's new"] = "Gatherline: Was ist neu",
+    ["Version %s"] = "Version %s",
+    ["Also new in %s:"] = "Außerdem neu in %s:",
+    ["Show me"] = "Zeig mal",
+    ["what's new in this version"] = "was in dieser Version neu ist",
+    ["Change your routes by hand"] = "Routen von Hand ändern",
+    ["Every route now has a |cff3fd0a0map icon|r on its row: |cffffd100Change on the map|r. It opens the world map with a bar over it:\n\n|cffffd100Ways|r  click the line to put a waypoint in it and drag it where the way should go, round a slope, a river or a camp.\n|cffffd100Stops|r  drag a stop, right-click it to take it out, click the map to add one.\n|cffffd100Order|r  click the stops in the order you want to ride them.\n|cffffd100Draw|r  hold the left mouse button and draw the whole loop yourself.\n\n|cffffd100Draw it yourself|r on New route makes a new route that way. Rebuild keeps what you changed."] = "Jede Route hat jetzt ein |cff3fd0a0Kartensymbol|r in ihrer Zeile: |cffffd100Auf der Karte ändern|r. Es öffnet die Weltkarte mit einer Leiste darüber:\n\n|cffffd100Wege|r  Klick auf die Linie setzt einen Wegpunkt, den ziehst du dahin, wo der Weg langgehen soll, um einen Hang, einen Fluss oder ein Lager herum.\n|cffffd100Halte|r  Halt ziehen, Rechtsklick entfernt ihn, Klick auf die Karte setzt einen neuen.\n|cffffd100Reihenfolge|r  Halte in der Reihenfolge anklicken, in der du sie fahren willst.\n|cffffd100Zeichnen|r  linke Maustaste halten und die ganze Runde selbst zeichnen.\n\n|cffffd100Selbst zeichnen|r unter Neue Route macht so eine neue Route. Neu erstellen behält deine Änderungen.",
 }
 ns.UseTranslations()

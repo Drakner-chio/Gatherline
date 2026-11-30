@@ -23,6 +23,9 @@
   only walks its legs again (drawn legs stay as drawn), and new nodes from GatherMate2 or GatherLite
   aren't put into it. The route's row says *changed by hand* or *own order*.
 - Sharing a route keeps an own order.
+- **What's new:** after an update that brings something worth knowing, Gatherline shows a short
+  window about it once, in your game's language (a few seconds after logging in, never in combat). A
+  new install doesn't get it. `/gl news` shows it again.
 
 ## v1.10.6
 

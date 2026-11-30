@@ -188,3 +188,11 @@ prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
   points every `DRAW_STEP` px). `EditFinishDraw`: nodes within max(`DRAW_REACH`, pass distance) of the
   line in the order along it (a few yards apart = one stop), Douglas-Peucker bends (`DRAW_KEEP`) away
   from stops as waypoints, each leg the drawn line between.
+
+## What's new window (1.11.0, News.lua)
+
+- `GP.NEWS` (newest first): `{ version, title, text }` in English, with German in Locale_deDE.lua (the
+  test checks every entry is translated). Add an entry only for releases worth a window; patch releases
+  get none. Shown once per account: `db.newsSeen` = newest version shown; a new install (nothing in
+  GatherlineDB at `LoadSettings`, `GP.freshInstall`) is marked seen without a window. `NEWS_DELAY`
+  seconds after PLAYER_LOGIN, waits out combat. `/gl news` shows it again.

@@ -2582,6 +2582,34 @@ do
     GP:OpenConfig("routes")
 end
 
+STEP("what's new, once")
+do
+    local db = GP.db
+    -- a new install: nothing to show, noted as seen
+    GP.freshInstall, db.newsSeen = true, nil
+    GP:CheckNews()
+    check(db.newsSeen == GP.NEWS[1].version and not (GP.newsWindow and GP.newsWindow:IsShown()), "a new install sees nothing")
+    -- after an update: once
+    GP.freshInstall, db.newsSeen = false, "1.10.6"
+    GP:CheckNews()
+    check(GP.newsWindow:IsShown() and db.newsSeen == GP.NEWS[1].version, "shown after the update")
+    check(GP.newsWindow.sub:GetText():find(GP.NEWS[1].version, 1, true))
+    Click(GP.newsWindow.close)
+    GP:CheckNews()
+    check(not GP.newsWindow:IsShown(), "not twice")
+    check(GP.VersionNewer("1.11.0", "1.10.6") and not GP.VersionNewer("1.10.6", "1.11.0") and not GP.VersionNewer("1.11.0", "1.11.0"))
+    -- every bit of it translated
+    local de = ns.TRANSLATIONS.deDE
+    for _, e in ipairs(GP.NEWS) do
+        check(de[e.title] and de[e.text], "German text for " .. e.version)
+    end
+    SlashCmdList.GATHERLINE("news")
+    check(GP.newsWindow:IsShown(), "/gl news shows it again")
+    Click(GP.newsWindow.try)
+    check(not GP.newsWindow:IsShown() and GP.config:IsShown(), "Show me opens the routes")
+    GP:OpenConfig("routes")
+end
+
 STEP("without GatherMate2")
 GatherMate2 = nil
 check(not GP:HasGatherMate())

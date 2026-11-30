@@ -108,6 +108,7 @@ GP.KIND_NAMES = {
 function GP:LoadSettings()
     GatherlineDB = type(GatherlineDB) == "table" and GatherlineDB or {}
     local db = GatherlineDB
+    if self.freshInstall == nil then self.freshInstall = next(db) == nil end   -- nothing saved yet: a new install
     -- 1.1.0 started "pass within" at 50 yards; 1.1.1 starts it at 100
     if db.sight == 50 and not db.sight100 then db.sight = nil end
     db.sight100 = true
@@ -2417,6 +2418,7 @@ local function Help()
     Print(L["commands:"])
     print("  |cffffd100/gl|r  " .. L["routes and options"])
     print("  |cffffd100/gl new|r  " .. L["make a new route"])
+    print("  |cffffd100/gl news|r  " .. L["what's new in this version"])
     print("  |cffffd100/gl show|r, |cffffd100/gl hide|r  " .. L["show or hide all the lines"])
     print("  |cffffd100/gl skipped|r  " .. L["the nodes on your skip list"])
     print("  |cffffd100/gl start|r  " .. L["ride the route shown in your zone with Shortest Path's guidance"])
@@ -2444,6 +2446,8 @@ SlashCmdList.GATHERLINE = function(msg)
         GP:OpenConfig()
     elseif cmd == "new" then
         GP:OpenConfig("new")
+    elseif cmd == "news" or cmd == "neu" then
+        GP:ShowNews()
     elseif cmd == "skipped" or cmd == "skip" then
         local list = GP:SkippedNames()
         if #list == 0 then

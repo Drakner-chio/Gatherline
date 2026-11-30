@@ -2443,6 +2443,145 @@ do
     GP:OpenConfig("routes")
 end
 
+STEP("changing a route by hand on the map")
+do
+    local route = GP.db.routes[1]
+    local kept = { points = { unpack(route.points) }, drawn = route.drawn, nodes = route.nodes, length = route.length,
+        walked = route.walked, walkFactor = route.walkFactor }
+    GP:RebuildRoute(route); RunJobs()   -- as Rebuild makes it now
+    local n0 = GP:NodeCount(route)
+    check(GP:StartRouteEdit(route) and GP.routeEdit and GP.editBar:IsShown(), "the bar over the map")
+    local pin = GP.provider.pin
+    local shown = 0
+    for _, b in ipairs(GP.editHandles) do if b:IsShown() then shown = shown + 1 end end
+    check(shown == n0, "a handle on every stop: " .. shown)
+    local Ed = GP.routeEdit
+    -- ways: a click on the line puts a waypoint in, Undo takes it back
+    local ax, ay, bx, by = route.points[1], route.points[2], route.points[3], route.points[4]
+    check(ClickMap("LeftButton", (ax + bx) / 2, (ay + by) / 2), "a click on the line is taken")
+    check(#Ed.pts == 2 * (n0 + 1) and Ed.kind[2] == "via", "a waypoint after the first stop")
+    check(not ClickMap("LeftButton", 0.999, 0.001), "a click far from it isn't")
+    check(GP:EditUndo() and #Ed.pts == 2 * n0, "Undo")
+    -- put it in and drag it away from the line
+    GP:EditAddVia((ax + bx) / 2, (ay + by) / 2, 1)
+    local via = nil
+    for _, b in ipairs(GP.editHandles) do if b:IsShown() and b.index == 2 then via = b end end
+    check(via, "the waypoint has a handle")
+    MAP_CURSOR[1], MAP_CURSOR[2] = (ax + bx) / 2, (ay + by) / 2
+    via.__scripts.OnMouseDown(via, "LeftButton")
+    MAP_CURSOR[1], MAP_CURSOR[2] = (ax + bx) / 2 + 0.03, (ay + by) / 2 - 0.02
+    via.__scripts.OnUpdate(via, 0.02)
+    via.__scripts.OnMouseUp(via, "LeftButton")
+    local vx, vy = Ed.pts[3], Ed.pts[4]
+    check(near(vx, (ax + bx) / 2 + 0.03, 1e-3) and near(vy, (ay + by) / 2 - 0.02, 1e-3), "dragged")
+    check(Ed.changed[1] and Ed.changed[2], "its two legs are walked again")
+    check(GP:EditSave() and not GP.routeEdit and not GP.editBar:IsShown(), "saved, the bar gone")
+    RunJobs()
+    check(GP:NodeCount(route) == n0 + 1 and route.manual and #route.manual.vias == 1, "the waypoint is in the route and noted")
+    check(route.points[3] == vx and route.points[4] == vy)
+    -- Rebuild keeps it between its stops
+    GP:RebuildRoute(route); RunJobs()
+    local found = false
+    for i = 1, GP:NodeCount(route) do
+        if route.points[2 * i - 1] == vx and route.points[2 * i] == vy then found = true end
+    end
+    if not found then
+        local v = route.manual and route.manual.vias and route.manual.vias[1]
+        REAL_PRINT("manual", route.manual, v and v.a[1], v and v.a[2], v and v.b[1], v and v.b[2])
+        REAL_PRINT(table.concat(route.points, " "))
+        REAL_PRINT(table.concat(kept.points, " "))
+    end
+    check(found and GP:NodeCount(route) == n0 + 1, "Rebuild keeps the waypoint: " .. GP:NodeCount(route) .. " vs " .. n0 + 1 .. " / " .. tostring(found))
+    -- the waypoint is a waypoint again next time; right-click takes it out
+    GP:StartRouteEdit(route, "bend")
+    Ed = GP.routeEdit
+    local vi
+    for i = 1, #Ed.kind do if Ed.pts[2 * i - 1] == vx then vi = i end end
+    check(vi and Ed.kind[vi] == "via", "known as a waypoint again")
+    for _, b in ipairs(GP.editHandles) do
+        if b:IsShown() and b.index == vi then b.__scripts.OnMouseUp(b, "RightButton") end
+    end
+    check(#Ed.pts == 2 * n0, "right-click takes it out")
+    -- stops: take one out, add one by a click
+    GP:SetEditMode("stops")
+    local gone = { Ed.pts[1], Ed.pts[2] }
+    check(GP:EditRemove(1) and #Ed.removed >= 2, "a stop out, its node noted")
+    check(ClickMap("LeftButton", 0.11, 0.93) and #Ed.added == 2, "a click adds a stop")
+    GP:EditSave(); RunJobs()
+    check(not route.manual.vias and #route.manual.removed >= 2 and #route.manual.added == 2, "noted: " .. tostring(route.manual.vias))
+    GP:RebuildRoute(route); RunJobs()
+    local hasGone, hasNew = false, false
+    for i = 1, GP:NodeCount(route) do
+        local x, y = route.points[2 * i - 1], route.points[2 * i]
+        if near(x, gone[1], 1e-4) and near(y, gone[2], 1e-4) then hasGone = true end
+        if near(x, 0.11, 1e-4) and near(y, 0.93, 1e-4) then hasNew = true end
+    end
+    check(not hasGone and hasNew, "Rebuild leaves the node out and keeps the new stop")
+    -- order: click every stop backwards
+    GP:StartRouteEdit(route, "order")
+    Ed = GP.routeEdit
+    local n = #Ed.kind
+    local want = {}
+    for i = n, 1, -1 do want[#want + 1] = Ed.pts[2 * i - 1] end
+    for i = n, 1, -1 do GP:EditPick(i) end
+    check(Ed.fixed and #Ed.order == 0, "all clicked: the order is set")
+    GP:EditSave(); RunJobs()
+    check(route.manual.fixed, "own order kept")
+    for k = 1, n do check(route.points[2 * k - 1] == want[k], "in the order clicked") end
+    local order = { unpack(route.points) }
+    GP:RebuildRoute(route); RunJobs()
+    for k = 1, #order do check(route.points[k] == order[k], "Rebuild keeps the order") end
+    -- shared with its order
+    local again = GP:ParseShared(GP:ExportRoute(route))
+    check(again and again.manual and again.manual.fixed, "sharing keeps the own order")
+    -- Cancel changes nothing
+    GP:StartRouteEdit(route, "stops")
+    GP:EditRemove(1)
+    GP:EditCancel()
+    check(GP:NodeCount(route) == n and not GP.routeEdit, "Cancel keeps nothing")
+    -- draw a new one through the stops
+    local stroke = {}
+    for k = 1, #kept.points / 2 do
+        local x1, y1 = kept.points[2 * k - 1], kept.points[2 * k]
+        local k2 = k % (#kept.points / 2) + 1
+        local x2, y2 = kept.points[2 * k2 - 1], kept.points[2 * k2]
+        for t = 0, 4 do
+            stroke[#stroke + 1] = x1 + (x2 - x1) * t / 5 + 0.002
+            stroke[#stroke + 1] = y1 + (y2 - y1) * t / 5
+        end
+    end
+    local before = #GP.db.routes
+    check(GP:StartRouteDraw({ mapID = route.mapID, kinds = route.kinds, sight = 0 }), "drawing a new one")
+    Ed = GP.routeEdit
+    check(Ed.isNew and Ed.mode == "draw" and GP.editPad:IsShown(), "on a surface to draw on")
+    Ed.stroke = stroke
+    check(GP:EditSave(), "saved")
+    RunJobs()
+    local drawnRoute = GP.db.routes[#GP.db.routes]
+    check(#GP.db.routes == before + 1 and drawnRoute.manual.fixed and drawnRoute.manual.exact, "a new route, set by hand")
+    check(drawnRoute.nodes >= 5 and drawnRoute.drawn and #drawnRoute.drawn > #drawnRoute.points, "its stops from the nodes near the line, its lines as drawn: " .. tostring(drawnRoute.nodes))
+    check(drawnRoute.name:find("drawn", 1, true), "named as drawn")
+    local d1 = { unpack(drawnRoute.drawn) }
+    GP:RebuildRoute(drawnRoute); RunJobs()
+    check(#drawnRoute.drawn == #d1, "Rebuild keeps the drawn lines")
+    -- a line far from any node makes nothing
+    GP:StartRouteDraw({ mapID = route.mapID, kinds = route.kinds, sight = 0 })
+    GP.routeEdit.stroke = { 0.01, 0.01, 0.02, 0.01, 0.02, 0.02, 0.01, 0.02 }
+    check(not GP:EditSave() and logHas("passes no nodes"), "no nodes near the line")
+    GP:EditCancel()
+    check(#GP.db.routes == before + 1)
+    GP:DeleteRoute(drawnRoute)
+    -- junk in what was changed by hand is dropped
+    route.manual = { added = { 0.1, "x" }, vias = { { a = 1 } }, exact = {} }
+    GatherlineDB = GP.db
+    GP:LoadSettings()
+    check(GP.db.routes[1].manual == nil, "junk dropped")
+    route = GP.db.routes[1]
+    for k, v in pairs(kept) do route[k] = v end
+    if type(kept.points) == "table" then route.points = { unpack(kept.points) } end
+    GP:OpenConfig("routes")
+end
+
 STEP("without GatherMate2")
 GatherMate2 = nil
 check(not GP:HasGatherMate())

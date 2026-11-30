@@ -1,5 +1,29 @@
 # Gatherline
 
+## v1.11.0
+
+- **Change routes by hand on the world map.** The new map icon on a route's row (*Change on the
+  map*) opens the world map with a bar over it and four ways to change the route:
+  - *Ways:* click the line to put a waypoint in it and drag it where the way should go, round a
+    slope, a river or a camp. Right-click a waypoint to take it out. The guidance goes through your
+    waypoints too.
+  - *Stops:* drag a stop to move it, right-click it to take it out, click the map to add one (it goes
+    in where it makes the loop longest by the least).
+  - *Order:* click the stops in the order you want to ride them; the ones you don't click follow as
+    they were.
+  - *Draw:* hold the left mouse button and draw the whole loop yourself (Alt moves the map,
+    right-click takes the last stroke back). The route's nodes near your line become its stops, in the
+    order you pass them, and the line stays as you drew it.
+  *Undo* takes the last change back, *Cancel* leaves the route as it was. Legs you changed are walked
+  again along the ground when you save.
+- **Draw it yourself** on *New route*: pick the zone and nodes, then draw the loop on the map instead
+  of letting Gatherline work it out.
+- **Rebuild keeps what you changed:** stops you took out stay out, stops you added stay in, waypoints
+  go back between their stops. A route whose order you set or drew keeps its stops and order; Rebuild
+  only walks its legs again (drawn legs stay as drawn), and new nodes from GatherMate2 or GatherLite
+  aren't put into it. The route's row says *changed by hand* or *own order*.
+- Sharing a route keeps an own order.
+
 ## v1.10.6
 
 - **Lens writing to your liking:** *Gathering HUD → Lens writing* sets what the stop ahead shows on

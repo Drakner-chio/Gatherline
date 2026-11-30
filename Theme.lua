@@ -139,7 +139,7 @@ end
 -- Gatherline's own line icons (media/icons, made by tools/make_icons.py): white,
 -- tinted here, jade on hover, dim when it can't be used
 T.ICONS = {}
-for _, name in ipairs({ "share", "reverse", "edit", "rebuild", "delete", "cw", "ccw" }) do
+for _, name in ipairs({ "share", "reverse", "edit", "rebuild", "delete", "cw", "ccw", "draw" }) do
     T.ICONS[name] = "Interface\\AddOns\\Gatherline\\media\\icons\\" .. name
 end
 

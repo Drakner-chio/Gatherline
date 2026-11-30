@@ -81,6 +81,7 @@ function GP:ExportRoute(route)
         table.concat(kinds, ";"),
         EncodePoints(route.points),
         EncodePoints(route.drawn),
+        (route.manual and route.manual.fixed) and "1" or "",   -- its stops and order set by hand: keep them
     }
     local body = table.concat(fields, "^")
     return PREFIX .. "^" .. Check(body) .. "^" .. body
@@ -130,6 +131,7 @@ function GP:ParseShared(text)
         points = points,
         drawn = drawn,
         shown = true,
+        manual = f[12] == "1" and { fixed = true } or nil,
     }
     if route.name:match("^%s*$") then route.name = self:MapName(mapID) .. " - Route" end
     return route

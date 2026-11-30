@@ -164,3 +164,27 @@ positions with `C_Map.GetMapPosFromWorldPos` (kept per zone) and adds the ones o
 database's gameobject and loot tables (groups and reference loot worked out, times the node's uses).
 `Skills_Data.lua`'s `ns.NODE_EN` maps every language's node name to the English one. `GP:NodeValue(name)`
 prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
+
+## Changing routes by hand (1.11.0, RouteEdit.lua)
+
+- `GP.routeEdit` (E) is the draft while the editor is open: `pts` (flat map positions), and per point
+  `kind` ("stop", "via" = a waypoint put in by hand, "bend" = a point without nodes from before, e.g.
+  round a no-go area) and `members` (the node positions the stop stands for, from `StopLabels`); per leg
+  (point i to i+1) `legs[i]` (its line, both ends in, or false = straight), `exact` (drawn by hand) and
+  `changed` (walked again on Save). `added`/`removed` (flat node positions), `fixed`, `order` (clicked),
+  `stroke`/`strokes` (the line being drawn), `undo` (snapshots, 50 at most).
+- Saved in `route.manual`: `added`, `removed`, `vias` = `{ a = {x, y}, b = {x, y}, pts }` (waypoints between
+  stops a and b), `fixed`, `exact[leg]`. `LoadSettings` drops what isn't right. Shared routes carry
+  field 12 = "1" for `fixed`.
+- `Build`: `GP.ApplyStops` (nodes within `EDIT_NEAR` of a removed one out, added ones in) before the
+  solve, `GP.ApplyVias` (between stops within max(4, pass distance) yards of where they were, either way
+  round) after it. `fixed` → `Retrace`: points kept, `TraceLines(route, stops, w, h, known)` walks only
+  the legs not in `known` (the exact ones; all legs with lines if it doesn't go on foot or the walking
+  maps can't be read). `TraceLines` now only walks when `route.walked`.
+- `AddNode`/`RemoveNode` (live node updates) leave `fixed` routes and the one being edited alone.
+- On the map: `EditClick` (canvas click handler, priority 100: Ways = waypoint into the leg within
+  `EDIT_PICK` px, Stops = cheapest insertion), handles (`GP.editHandles`, Buttons on the pin, drag via
+  `GetNormalizedCursorPosition`), `GP.editPad` (a surface over the pin in Draw; Alt lets the map move;
+  points every `DRAW_STEP` px). `EditFinishDraw`: nodes within max(`DRAW_REACH`, pass distance) of the
+  line in the order along it (a few yards apart = one stop), Douglas-Peucker bends (`DRAW_KEEP`) away
+  from stops as waypoints, each leg the drawn line between.

@@ -192,6 +192,10 @@ local function BuildRoutes(p)
             "Change this route's zone, nodes, name and pass distance, then find its loop again.",
             function(route) GP:EditRouteInWindow(route) end)
         r.edit:SetPoint("RIGHT", r.rebuild, "LEFT", -4, 0)
+        r.draw = Action("draw", "Change on the map",
+            "Opens the world map to change this route by hand: bend its ways with waypoints, move, add or take out stops, click your own order, or draw the loop yourself. Rebuild keeps what you changed.",
+            function(route) GP:StartRouteEdit(route) end)
+        r.draw:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
         -- which way the loop is ridden, shown by its icon; a click turns it round
         r.turn = Action("cw", "Direction", "", function(route) GP:ReverseRoute(route) end)
         T.Tooltip(r.turn, function() return L["Direction"] end, function()
@@ -200,7 +204,7 @@ local function BuildRoutes(p)
             return (cw and L["Ridden clockwise. Click to ride it anticlockwise: the arrows turn with it, and a ride on it carries on the new way."]
                 or L["Ridden anticlockwise. Click to ride it clockwise: the arrows turn with it, and a ride on it carries on the new way."])
         end)
-        r.turn:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
+        r.turn:SetPoint("RIGHT", r.draw, "LEFT", -4, 0)
         r.share = Action("share", "Share",
             "A line of text with this route in it, to send to a friend: they click Import and get exactly this loop.",
             function(route) GP:ShareWindow(route) end)
@@ -280,6 +284,9 @@ local function BuildRoutes(p)
                 elseif route.walked then
                     parts[#parts + 1] = "|cff" .. T.ACCENT_HEX .. L["over the ground"] .. "|r"
                 end
+                if route.manual then
+                    parts[#parts + 1] = "|cffb8bcc4" .. (route.manual.fixed and L["own order"] or L["changed by hand"]) .. "|r"
+                end
                 local text = line1 .. "\n" .. table.concat(parts, dot)
                 local stats = GP:StatsLine(route)
                 if stats then
@@ -300,6 +307,7 @@ local function BuildRoutes(p)
                 r.info:SetText((first or r.info:GetText()) .. "\n|cff" .. T.ACCENT_HEX .. GP:NavStatus() .. "|r" .. (rest or ""))
             end
             r.edit:SetDisabled(route.working)
+            r.draw:SetDisabled(route.working or GP:Busy())
         end
         for i = #routes + 1, #rows do rows[i]:Hide(); rows[i].route = nil end
         scroll:SetContent(PAGE_W - 16, math.max(1, #routes * ROW_H), true)
@@ -487,8 +495,7 @@ local function BuildNew(p, page)
     local make = FlatButton(p, "Make route", 130, 26)
     make:SetPoint("TOPRIGHT", 0, y - 40)
     refs.makeButton = make
-    make:SetScript("OnClick", function(self)
-        if self.disabled then return end
+    local function PickedOpts()
         local kinds = {}
         for kind, names in pairs(picked) do
             for n, on in pairs(names) do
@@ -500,7 +507,11 @@ local function BuildNew(p, page)
         end
         local typed = name:GetText()
         if OnlyPrefix(typed, newZone) then typed = Prefix(newZone) .. GP:RouteName(newZone, kinds) end
-        local opts = { mapID = newZone, kinds = kinds, name = typed, sight = Sight() }
+        return { mapID = newZone, kinds = kinds, name = typed, sight = Sight() }
+    end
+    make:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        local opts = PickedOpts()
         local route
         if editing then
             route = GP:EditRoute(editing, opts) and editing
@@ -525,6 +536,18 @@ local function BuildNew(p, page)
     end)
     T.Tooltip(cancel, "Cancel", "Leave the route as it was.")
     refs.cancelButton = cancel
+
+    -- or draw it yourself on the world map
+    local drawIt = FlatButton(p, "Draw it yourself", 130, 22)
+    drawIt:SetPoint("TOPRIGHT", 0, y - 74)
+    drawIt:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        if GP:StartRouteDraw(PickedOpts()) then ResetNew() end
+    end)
+    T.Disabler(drawIt, { drawIt })
+    T.Tooltip(drawIt, "Draw it yourself",
+        "Opens the world map: hold the left mouse button and draw the loop the way you want to ride it. The nodes you picked near your line become its stops, in the order you pass them.")
+    refs.drawButton = drawIt
 
     -- a kind's heading, with Select all (Clear all once every node of it is on)
     local function Head(i)
@@ -671,6 +694,8 @@ local function BuildNew(p, page)
         make:SetDisabled(not any or GP:Busy())
         make:SetText(GP:Busy() and L["Working..."] or editing and L["Save changes"] or L["Make route"])
         cancel:SetShown(editing ~= nil)
+        drawIt:SetShown(editing == nil)
+        drawIt:SetDisabled(not any or GP:Busy() or not newZone)
     end)
 end
 

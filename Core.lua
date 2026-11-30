@@ -194,6 +194,33 @@ function GP:LoadSettings()
                 for k = 1, ok and #r.drawn or 0 do ok = ok and type(r.drawn[k]) == "number" end
                 if not ok then r.drawn = nil end
             end
+            if r.manual ~= nil then   -- changed by hand (RouteEdit.lua): drop what isn't right
+                local m = r.manual
+                local function Flat(v)
+                    if type(v) ~= "table" or #v % 2 ~= 0 then return nil end
+                    for k = 1, #v do if type(v[k]) ~= "number" then return nil end end
+                    return #v > 0 and v or nil
+                end
+                if type(m) ~= "table" then
+                    r.manual = nil
+                else
+                    m.added, m.removed = Flat(m.added), Flat(m.removed)
+                    if type(m.vias) == "table" then
+                        local ok = {}
+                        for _, v in ipairs(m.vias) do
+                            if type(v) == "table" and type(v.a) == "table" and type(v.b) == "table" and Flat(v.pts)
+                                and type(v.a[1]) == "number" and type(v.a[2]) == "number"
+                                and type(v.b[1]) == "number" and type(v.b[2]) == "number" then ok[#ok + 1] = v end
+                        end
+                        m.vias = #ok > 0 and ok or nil
+                    else
+                        m.vias = nil
+                    end
+                    m.fixed = m.fixed and true or nil
+                    if type(m.exact) ~= "table" or not m.fixed then m.exact = nil end
+                    if not next(m) then r.manual = nil end
+                end
+            end
             r.working, r.walkDone, r.walkOf, r.walkLegs, r.walkTrace, r.walkTraceOf = nil, nil, nil, nil, nil, nil
         end
     end
@@ -935,14 +962,23 @@ end
 -- if no leg could be traced. A leg that can't be is drawn straight. Points
 -- within TRACE_KEEP yards of the line between their neighbours are dropped.
 GP.TRACE_KEEP = 1.5
-local function TraceLines(route, stops, w, h)
-    local Walk = GP.Walk
+-- known[i]: a leg's line already there (flat map positions, its stops at both
+-- ends; one drawn or bent by hand), kept as it is instead of walked again.
+-- route.walked unset: only the known legs, the others straight.
+local function TraceLines(route, stops, w, h, known)
+    local Walk = route.walked and GP.Walk or nil
     local n = #stops
-    if not Walk or n < 2 then return nil end
+    if n < 2 or not (Walk or known) then return nil end
     local legs, running, nextLeg, traced = {}, 0, 1, 0
     route.walkTrace, route.walkTraceOf = 0, n
     local function Launch(i)
         local a, b = stops[i], stops[i % n + 1]
+        if known and known[i] then
+            legs[i] = known[i]; traced = traced + 1
+            route.walkTrace = route.walkTrace + 1
+            return
+        end
+        if not Walk then return end
         running = running + 1
         Walk.Line(route.mapID, a[1] / w, a[2] / h, b[1] / w, b[2] / h, function(xy)
             running = running - 1
@@ -993,9 +1029,14 @@ end
 
 -- Reads the route's nodes from GatherMate2 and finds the shortest loop.
 -- Runs inside a job (it pauses now and then). Returns how many nodes it read.
+local Retrace   -- (below) a route whose stops were set by hand: only its lines again
+
 local function Build(route)
+    local manual = route.manual
+    if manual and manual.fixed then return Retrace(route) end
     local raw = GP:CollectNodes(route.mapID, route.kinds)
     local w, h = Yards(route.mapID)
+    if manual then raw = GP.ApplyStops(manual, raw, w, h) end
     local pts = {}
     for _, p in ipairs(raw) do
         local q = { p[1] * w, p[2] * h }
@@ -1034,13 +1075,43 @@ local function Build(route)
         flat[#flat + 1] = Round(p[1] / w)
         flat[#flat + 1] = Round(p[2] / h)
     end
+    if manual and manual.vias then
+        flat = GP.ApplyVias(manual.vias, flat, w, h, math.max(4, radius))
+        stops = {}
+        for i = 1, #flat / 2 do stops[i] = { flat[2 * i - 1] * w, flat[2 * i] * h } end
+    end
     route.points = flat
     route.drawn = route.walked and TraceLines(route, stops, w, h) or nil
     route.nodes = #pts
     route.taboo = #raw - #pts   -- left out: in taboo areas
+    if manual and manual.vias and route.drawn then GP.FitLength(route) end
     route.length = GP:RouteLength(route)
     return #pts
 end
+
+-- A route whose stops and order were set by hand (route.manual.fixed: drawn
+-- freehand, or its order clicked): its stops stay; the legs drawn or bent by
+-- hand keep their lines, the others are walked again (if it goes on foot)
+Retrace = function(route)
+    local w, h = Yards(route.mapID)
+    local p = route.points
+    local n = floor(#p / 2)
+    local stops = {}
+    for i = 1, n do stops[i] = { p[2 * i - 1] * w, p[2 * i] * h } end
+    local legs = GP.SplitLegs(p, route.drawn)
+    local known = {}
+    for i, xy in pairs(legs or {}) do
+        if #xy > 4 and (route.manual.exact and route.manual.exact[i] or not route.walked) then known[i] = xy end
+    end
+    if route.walked and not (GP.Walk and GP.Walk.Ready(route.mapID)) then
+        -- the walking maps can't be read now: keep what's there
+        for i, xy in pairs(legs or {}) do known[i] = xy end
+    end
+    route.drawn = TraceLines(route, stops, w, h, known) or route.drawn
+    GP.FitLength(route)
+    return route.nodes or n
+end
+GP.TraceLines = TraceLines
 
 -- One route is worked out at a time, a little each frame, so a big one
 -- doesn't freeze the game
@@ -1357,7 +1428,8 @@ function GP:AddNode(mapID, kind, x, y, name)
     local walls = WallsFor(mapID, { floor(x * w) - 300, floor(y * h) - 300, floor(x * w) + 300, floor(y * h) + 300 })
     local added = 0
     for _, route in ipairs(self:RoutesOn(mapID)) do
-        if not route.working and route.kinds[kind] and route.kinds[kind][name] then
+        if not route.working and route.kinds[kind] and route.kinds[kind][name]
+            and not (route.manual and route.manual.fixed) and not (self.routeEdit and self.routeEdit.route == route) then
             local p, n = route.points, self:NodeCount(route)
             local near, sight = 5, route.sight or 0
             local c = { x * w, y * h }
@@ -1410,6 +1482,7 @@ function GP:RemoveNode(mapID, kind, x, y, name)
     local removed = 0
     for _, route in ipairs(self:RoutesOn(mapID)) do
         if not route.working and route.kinds[kind] and route.kinds[kind][name]
+            and not (route.manual and route.manual.fixed) and not (self.routeEdit and self.routeEdit.route == route)
             and (route.sight or 0) == 0 then
             local p = route.points
             for i = 1, self:NodeCount(route) do
@@ -1778,6 +1851,7 @@ function Pin:DrawDraft()
             end
         end
     end
+    if GP.EditDrawStroke then GP:EditDrawStroke(self, pool) end
     pool:Done()
 end
 
@@ -1811,9 +1885,17 @@ function Pin:Draw()
         -- the canvas is zoomed; keep lines the same width on screen
         local scale = self:GetEffectiveScale() / max(0.01, map:GetEffectiveScale())
         local alpha = db.worldAlpha / 100
-        for _, route in ipairs(db.routes) do
-            local p, n = GP:DrawPoints(route)
-            if route.shown and not route.working and n >= 2 then
+        local edit = GP.routeEdit
+        local list = db.routes
+        if edit and edit.isNew then
+            list = {}
+            for k, r in ipairs(db.routes) do list[k] = r end
+            list[#list + 1] = edit.route
+        end
+        for _, route in ipairs(list) do
+            local p, n
+            if edit and edit.route == route then p, n = GP:EditDrawPoints() else p, n = GP:DrawPoints(route) end
+            if (route.shown or (edit and edit.route == route)) and not route.working and n >= 2 then
                 local ox, oy, sx, sy, own = Placement(route.mapID, shownMap)
                 if ox then
                     -- thinner on a bigger map, where the route is small
@@ -1843,6 +1925,7 @@ function Pin:Draw()
     pool:Done()
     arrows:Done()
     self.dots:Done()
+    if GP.routeEdit then GP:EditHandles() end
 end
 
 local Provider = CreateFromMixins and MapCanvasDataProviderMixin and CreateFromMixins(MapCanvasDataProviderMixin) or {}
@@ -1877,6 +1960,7 @@ end
 function Provider:OnMapChanged()
     self:RefreshAllData()
     if GP.drawing then GP:UpdateDrawBar() end
+    if GP.routeEdit then GP:EditChanged() end
 end
 
 function GP:SetupWorldMap()

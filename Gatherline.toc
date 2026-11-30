@@ -35,4 +35,5 @@ Routing\Path.lua
 Routing\PathJobs.lua
 Walk.lua
 Navigation.lua
+RouteEdit.lua
 Options.lua

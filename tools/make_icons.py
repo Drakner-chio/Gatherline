@@ -78,6 +78,14 @@ star(112, 140, 84, 18)
 star(196, 66, 40, 9)
 save(im, "rebuild")
 
+# draw: a winding route on the map, a dot at each end (edit the route on the map)
+im, d = new()
+pts = [(54, 196), (92, 150), (136, 172), (172, 118), (138, 82), (196, 58)]
+d.line(pts, fill="white", width=W, joint="curve")
+for c in (pts[0], pts[-1]):
+    d.ellipse([c[0]-26, c[1]-26, c[0]+26, c[1]+26], fill="white")
+save(im, "draw")
+
 # delete: X
 im, d = new()
 line(d, [(72, 72), (184, 184)]); line(d, [(184, 72), (72, 184)])

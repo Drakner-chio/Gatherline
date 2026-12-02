@@ -23,6 +23,9 @@
   only walks its legs again (drawn legs stay as drawn), and new nodes from GatherMate2 or GatherLite
   aren't put into it. The route's row says *changed by hand* or *own order*.
 - Sharing a route keeps an own order.
+- Walking search from Shortest Path Forever 1.51.5: its newer walking maps mark walks the map maker
+  priced round a corner, which the older copy read as long drops (one way, and dear). Paths round
+  rocks and ledges come out right again.
 - **What's new:** after an update that brings something worth knowing, Gatherline shows a short
   window about it once, in your game's language (a few seconds after logging in, never in combat). A
   new install doesn't get it. `/gl news` shows it again.

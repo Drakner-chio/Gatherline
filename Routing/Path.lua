@@ -1,4 +1,4 @@
--- Copied unchanged from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/Path.lua (commit a2a88611),
+-- Copied unchanged from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/Path.lua (commit 8eb80d4 (1.51.5)),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace, reading the walking maps Shortest Path Forever loads (ShortestPathForeverPathData).
 ---@class SPFNamespace
@@ -354,7 +354,7 @@ local function search(st, k, swim, source, tree, goal, targets, left, roads, hz,
 						if tx >= 0 and ty >= 0 and tx < C and ty < C then
 							local v = surface(st, k, tx * C + ty, floor(entry / 256) % 64 - 1, z[i], val, z, at)
 							if v then
-								local cost, free = floor(entry / 16384) % 8192, entry >= FREE
+								local cost, free = floor(entry / 16384) % 4096, entry >= FREE
 								if cost > 0 then
 									relax(v, nil, cost, free)
 								else
@@ -947,7 +947,14 @@ local function run(map, from, to, waterWalking, costOnly, hz, job)
 				local ratios = roadsOn and Grid.roadEdges(st, u) or nil
 				local custom, customReal
 				if roadsOn and offroad ~= OFFROAD then
-					custom, customReal = customRoadEdges(st, swim, u, hz)
+					local ku = floor(u / 4096)
+					for e = 1, #adj, 3 do
+						local v = adj[e]
+						if aclosed[v] ~= gen and floor(v / 4096) == ku then
+							custom, customReal = customRoadEdges(st, swim, u, hz)
+							break
+						end
+					end
 				end
 				for e = 1, #adj, 3 do
 					local v = adj[e]
@@ -1635,7 +1642,13 @@ local function runMany(map, from, targets, waterWalking, reverse, job, hz)
 					or nil
 				local custom, customReal
 				if roadsOn and offroad ~= OFFROAD then
-					custom, customReal = customRoadEdges(st, swim, u, hz, reverse)
+					for e = 1, #adj, 3 do
+						local v = adj[e]
+						if not closed[v] and floor(v / 4096) == k then
+							custom, customReal = customRoadEdges(st, swim, u, hz, reverse)
+							break
+						end
+					end
 				end
 				for e = 1, #adj, 3 do
 					local v = adj[e]
@@ -1850,7 +1863,7 @@ local function bakeEdges(st, k, road)
 					if tx >= 0 and ty >= 0 and tx < C and ty < C then
 						v = surface(st, k, tx * C + ty, floor(entry / 256) % 64 - 1, z[i], val, z, at)
 						if v then
-							local cost = floor(entry / 16384) % 8192
+							local cost = floor(entry / 16384) % 4096
 							free = entry >= FREE
 							if cost > 0 then
 								override = cost

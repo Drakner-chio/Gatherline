@@ -1,5 +1,16 @@
 # Gatherline
 
+## v1.11.2
+
+- **Routes follow Shortest Path Forever 1.53:** Gatherline's walking search is brought up to date
+  with it (faster searches, the right floor over Stormwind's streets and in the Trade District).
+  Rebuild a route to get the new lines.
+
+## v1.11.1
+
+- **Routes follow Shortest Path Forever 1.51.5:** the walking search reads the dry-walk links in its
+  newer walking maps.
+
 ## v1.11.0
 
 - **Change routes by hand on the world map.** The new map icon on a route's row (*Change on the

@@ -1,4 +1,4 @@
--- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (commit 8eb80d4 (1.51.5)),
+-- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (commit b9d6af93 (1.53.0)),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace, reading the walking maps Shortest Path Forever loads (ShortestPathForeverPathData).
 ---@class SPFNamespace

@@ -196,3 +196,16 @@ prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
   get none. Shown once per account: `db.newsSeen` = newest version shown; a new install (nothing in
   GatherlineDB at `LoadSettings`, `GP.freshInstall`) is marked seen without a window. `NEWS_DELAY`
   seconds after PLAYER_LOGIN, waits out combat. `/gl news` shows it again.
+
+## Routes for Foreverline (1.12.0, Foreverline.lua)
+
+- Addons can't go online: routes marked `route.foreverline = true` (switch in the share window) are
+  written to `GatherlineDB.foreverline` for the Foreverline app (uploader) to read. Rewritten on every
+  `GP:Changed()` and on PLAYER_LOGOUT; nil when nothing is marked (unmarking takes a route down).
+- Format 1: `{ format = 1, version, locale, routes = { [uid] = { uid, code, name, map, zone, kinds,
+  nodes, length, walked, own, updated } } }`. `uid` = 12 hex digits made once per route (`route.uid`),
+  stays through renames and rebuilds. `code` = `GP:ExportRoute` (GL1), what Import takes. `kinds` in
+  English (`ns.NODE_EN`), `zone` in `locale`. `updated` = `time()` the code last changed. A route being
+  worked out keeps its last entry. No character or account names (who shared it comes from the
+  Foreverline login). Change the format → bump `FOREVERLINE_FORMAT` and tell the Foreverline side.
+- `GP.FOREVERLINE_LIVE = false` until the app and the routes page are out (only the wording changes).

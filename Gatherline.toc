@@ -20,6 +20,7 @@ Core.lua
 Sources.lua
 Session.lua
 Share.lua
+Foreverline.lua
 Sync.lua
 Skills_Data.lua
 Loot_Data.lua

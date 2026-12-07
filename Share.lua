@@ -216,7 +216,7 @@ function GP:ShareWindow(route)
     local f = self.shareWindow
     if not f then
         f = CreateFrame("Frame", "GatherlineShare", UIParent)
-        f:SetSize(460, 186)
+        f:SetSize(460, 228)
         f:SetPoint("CENTER", 0, 80)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
         f:SetToplevel(true)
@@ -252,6 +252,20 @@ function GP:ShareWindow(route)
         end
         f.toWho:SetScript("OnClick", ToWho)
         f.who:SetScript("OnEnterPressed", ToWho)
+        -- on foreverline.de, for everyone
+        f.fl = T.SwitchWidget(f)
+        f.fl:SetPoint("TOPLEFT", 16, -152)
+        f.fl:SetScript("OnClick", function(self)
+            if not f.route then return end
+            GP:SetForeverline(f.route, not self:IsOn())
+            self:SetOn(f.route.foreverline)
+        end)
+        f.flText = T.Text(f, "", "GameFontHighlightSmall")
+        f.flText:SetPoint("LEFT", f.fl, "RIGHT", 10, 0)
+        f.flText:SetWidth(390)
+        f.flText:SetWordWrap(true)
+        T.Tooltip(f.fl, "Share on Foreverline",
+            "Marks the route for foreverline.de. Addons can't go online, so the Foreverline app reads it from Gatherline's saved file when you log out or /reload and puts it on the site, where others can copy it and import it. Its name, zone, nodes and line go up; no character names. Turn it off to take it down again.")
         f.go = T.FlatButton(f, "Import", 120)
         f.go:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
         f.go:SetPrimary(true)
@@ -263,7 +277,10 @@ function GP:ShareWindow(route)
     if route then
         local line = self:ExportRoute(route)
         f.mode, f.line, f.route = "share", line, route
-        f.toGroup:Show(); f.who:Show(); f.toWho:Show()
+        f.toGroup:Show(); f.who:Show(); f.toWho:Show(); f.fl:Show(); f.flText:Show()
+        f.fl:SetOn(route.foreverline)
+        f.flText:SetText(GP.FOREVERLINE_LIVE and L["Share on Foreverline (%s)"]:format(GP.FOREVERLINE_URL)
+            or L["Share on Foreverline (goes up once the Foreverline app is out)"])
         local target = UnitIsPlayer and UnitIsPlayer("target") and UnitName("target")
         if target and f.who.SetText then f.who:SetText(target) end
         f.title:SetText(L["Share %s"]:format(route.name))
@@ -277,7 +294,7 @@ function GP:ShareWindow(route)
         f.box:HighlightText()
     else
         f.mode, f.line, f.route = "import", nil, nil
-        f.toGroup:Hide(); f.who:Hide(); f.toWho:Hide()
+        f.toGroup:Hide(); f.who:Hide(); f.toWho:Hide(); f.fl:Hide(); f.flText:Hide()
         f.title:SetText(L["Import a route"])
         f.text:SetText(L["Paste a route a friend shared (Ctrl+V), then click Import."])
         f.box:SetScript("OnTextChanged", nil)

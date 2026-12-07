@@ -284,6 +284,9 @@ local function BuildRoutes(p)
                 elseif route.walked then
                     parts[#parts + 1] = "|cff" .. T.ACCENT_HEX .. L["over the ground"] .. "|r"
                 end
+                if route.foreverline then
+                    parts[#parts + 1] = "|cff3fd0a0Foreverline|r"
+                end
                 if route.manual then
                     parts[#parts + 1] = "|cffb8bcc4" .. (route.manual.fixed and L["own order"] or L["changed by hand"]) .. "|r"
                 end

@@ -2329,6 +2329,7 @@ end
 -- Redraw everything after a change
 ---------------------------------------------------------------------------
 function GP:Changed()
+    if self.WriteForeverline then self:WriteForeverline() end
     self:DrawWorldMap()
     self:DrawMinimap(true)
     if self.RefreshConfig then self:RefreshConfig() end

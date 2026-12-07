@@ -2610,6 +2610,42 @@ do
     GP:OpenConfig("routes")
 end
 
+STEP("routes for Foreverline")
+do
+    local route = GP.db.routes[1]
+    check(GP.db.foreverline == nil, "nothing marked, nothing written")
+    GP:ShareWindow(route)
+    local f = GP.shareWindow
+    check(f.fl:IsShown() and not f.fl:IsOn(), "the switch, off")
+    Click(f.fl)
+    check(route.foreverline and f.fl:IsOn(), "marked")
+    local fl = GP.db.foreverline
+    check(fl and fl.format == 1 and type(fl.version) == "string" and fl.locale, "the block")
+    local e = fl.routes[route.uid]
+    check(type(route.uid) == "string" and #route.uid == 12 and e, "under the route's own id")
+    check(e.code == GP:ExportRoute(route) and GP:ParseShared(e.code), "its share line, importable")
+    check(e.name == route.name and e.map == route.mapID and e.nodes == GP:RouteNodes(route) and e.length > 0)
+    check(#e.kinds > 0 and type(e.kinds[1]) == "string", "the kinds in English")
+    for k in pairs(e) do
+        check(({ uid = 1, code = 1, name = 1, map = 1, zone = 1, kinds = 1, nodes = 1, length = 1, walked = 1, own = 1, updated = 1 })[k], "nothing else: " .. k)
+    end
+    -- renamed: the same id, a new line, a new time
+    local uid, t0 = route.uid, e.updated
+    FAKE_TIME = (FAKE_TIME or 1000) + 100
+    GP:RenameRoute(route, route.name .. " x")
+    e = GP.db.foreverline.routes[uid]
+    check(e and e.name:find(" x$") and e.updated ~= t0, "renamed: same id, updated")
+    local t1 = e.updated
+    FAKE_TIME = FAKE_TIME + 100
+    GP:Changed()
+    check(GP.db.foreverline.routes[uid].updated == t1, "unchanged: the time stays")
+    -- off: gone again
+    Click(f.fl)
+    check(not route.foreverline and GP.db.foreverline == nil, "off: taken out")
+    GP:RenameRoute(route, (route.name:gsub(" x$", "")))
+    f:Hide()
+end
+
 STEP("without GatherMate2")
 GatherMate2 = nil
 check(not GP:HasGatherMate())

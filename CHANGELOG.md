@@ -1,5 +1,14 @@
 # Gatherline
 
+## v1.12.0
+
+- **Ready for Foreverline:** the share window has a new switch, *Share on Foreverline*. Routes marked
+  with it are written to Gatherline's saved file in a form the coming Foreverline app reads (each
+  with its share line, name, zone, nodes in English, length), so it can put them on foreverline.de
+  for others to copy and import. No character names go with them. Turn the switch off to take a
+  route down again. Marked routes say *Foreverline* on their row. Nothing is uploaded until the app
+  is out.
+
 ## v1.11.2
 
 - **Routes follow Shortest Path Forever 1.53:** Gatherline's walking search is brought up to date

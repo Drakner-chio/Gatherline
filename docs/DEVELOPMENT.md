@@ -208,4 +208,4 @@ prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
   English (`ns.NODE_EN`), `zone` in `locale`. `updated` = `time()` the code last changed. A route being
   worked out keeps its last entry. No character or account names (who shared it comes from the
   Foreverline login). Change the format → bump `FOREVERLINE_FORMAT` and tell the Foreverline side.
-- `GP.FOREVERLINE_LIVE = false` until the app and the routes page are out (only the wording changes).
+- `GP.FOREVERLINE_LIVE = true` since 1.12.1: the app is out, routes show at app.foreverline.de/routes (for members of the group's Discord).

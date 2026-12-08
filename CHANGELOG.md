@@ -1,5 +1,10 @@
 # Gatherline
 
+## v1.12.1
+
+- **Foreverline is live:** routes you share on Foreverline now go up with the Foreverline app and
+  show at app.foreverline.de/routes. The share window and the chat line say so.
+
 ## v1.12.0
 
 - **Ready for Foreverline:** the share window has a new switch, *Share on Foreverline*. Routes marked

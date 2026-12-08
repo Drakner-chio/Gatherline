@@ -24,8 +24,8 @@ local L = ns.L
 local GP = ns.GP
 
 GP.FOREVERLINE_FORMAT = 1
-GP.FOREVERLINE_URL = "foreverline.de/gatherline"
-GP.FOREVERLINE_LIVE = false   -- true once the Foreverline app and the routes page on the site are out
+GP.FOREVERLINE_URL = "app.foreverline.de/routes"
+GP.FOREVERLINE_LIVE = true   -- the Foreverline app and its routes page are out (8.12.2026)
 
 local function NewUID()
     local t = {}

@@ -1,18 +1,18 @@
 # Gatherline
 
+## v1.12.2
+
+- **Routes follow Shortest Path Forever 1.59.2:** the walking search no longer picks a longer walk
+  when a shortcut reaches the same spot for less, so some legs come out shorter. Rebuild a route to
+  get the new lines.
+
 ## v1.12.1
 
-- **Foreverline is live:** routes you share on Foreverline now go up with the Foreverline app and
-  show at app.foreverline.de/routes. The share window and the chat line say so.
+- Internal changes for our group's companion tools. Nothing changes for you in the game.
 
 ## v1.12.0
 
-- **Ready for Foreverline:** the share window has a new switch, *Share on Foreverline*. Routes marked
-  with it are written to Gatherline's saved file in a form the coming Foreverline app reads (each
-  with its share line, name, zone, nodes in English, length), so it can put them on foreverline.de
-  for others to copy and import. No character names go with them. Turn the switch off to take a
-  route down again. Marked routes say *Foreverline* on their row. Nothing is uploaded until the app
-  is out.
+- Internal changes for our group's companion tools. Nothing changes for you in the game.
 
 ## v1.11.2
 

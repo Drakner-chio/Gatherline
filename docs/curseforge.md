@@ -20,6 +20,19 @@ Type `/gl`, pick a zone and what to gather – single nodes like *Peacebloom* or
 
 In tests on the real walking maps, routes in mountainous zones like **Dun Morogh** and **Loch Modan** came out **20–29% shorter on foot** than straight-line routes. In flat zones the straight-line loop is often already the best – and then that's the one you get.
 
+![Your route, your way](https://raw.githubusercontent.com/Drakner-chio/Gatherline/main/docs/images/gatherline-10.jpg)
+
+## Your route, your way
+
+Gatherline works out a good loop – and you can still make it yours. The map icon on a route's row (*Change on the map*) opens the world map with four tools:
+
+- **Ways:** click the line to put a waypoint in it and drag it where the way should go – round a slope, a river or a camp. The guidance goes through your waypoints too.
+- **Stops:** drag a stop to move it, right-click to take it out, click the map to add one where it costs the least walking.
+- **Order:** click the stops in the order you want to ride them.
+- **Draw:** hold the mouse button and draw the whole loop yourself – also right away on *New route*.
+
+*Undo* takes the last change back, *Cancel* leaves the route as it was, and legs you changed are walked along the ground when you save. **Rebuild keeps what you changed** – the route's row says *changed by hand* or *own order*.
+
 ![Click Start, just ride](https://raw.githubusercontent.com/Drakner-chio/Gatherline/main/docs/images/gatherline-3.jpg)
 
 ## Click Start. Just ride.
@@ -89,6 +102,7 @@ The **Guidance** page decides how the ride feels:
 - **Skip list:** right-click poor or wilted nodes to leave them out everywhere
 - **Works with GatherMate2 and GatherLite**, including GatherLite's built-in WoW Forever node database
 - **Coming from GatherPath Forever?** Your routes come over by themselves
+- **What's new:** after an update that brings something worth knowing, a short window tells you once (`/gl news` shows it again)
 - **English and German**, following your game client
 
 ## Requirements
@@ -121,6 +135,7 @@ The **About** page in the window shows whether everything is there.
 | `/gl skill` | Where to skill up |
 | `/gl share`, `/gl import` | Share a route / add a shared one |
 | `/gl skipped` | Nodes on your skip list |
+| `/gl news` | What's new in this version |
 
 ## Good to know
 

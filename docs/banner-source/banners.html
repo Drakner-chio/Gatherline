@@ -402,6 +402,69 @@ h2 em { font-style: normal; color: var(--jade); }
   </div>
 </div></section>
 
+<!-- 10: change routes by hand on the world map -->
+<section class="banner" id="b10"><div class="card" style="grid-template-columns: 420px 1fr;">
+  <div class="brand"><img src="../../media/icon-400.png"><span>Gatherline</span></div>
+  <div class="left">
+    <div class="pill">By hand</div>
+    <h2>Your route, <em>your way.</em></h2>
+    <p class="lead">Drag a waypoint round a slope, move or add a stop, click the order you want to ride – or draw the whole loop yourself on the world map.</p>
+    <p class="foot">Ways · Stops · Order · Draw · Undo any step · Rebuild keeps what you changed</p>
+  </div>
+  <div class="right" style="flex-direction: column; align-items: stretch; gap: 12px; padding: 40px 0 26px;">
+    <div style="display:flex; gap:6px; align-items:center; background:#0b0c0e; border:1px solid var(--edge); padding:8px 10px; box-shadow:0 14px 40px rgba(0,0,0,.55);">
+      <img src="../../media/icon-400.png" style="width:18px;height:18px;">
+      <b style="font-family:Grotesk; color:var(--ink); font-size:14px; margin-right:8px; white-space:nowrap;">Copper and Tin</b>
+      <span class="ib" style="width:auto;padding:0 10px;background:var(--jade-dim);color:var(--ink);border-color:var(--jade);">Ways</span>
+      <span class="ib" style="width:auto;padding:0 10px;">Stops</span>
+      <span class="ib" style="width:auto;padding:0 10px;">Order</span>
+      <span class="ib" style="width:auto;padding:0 10px;">Draw</span>
+      <span style="flex:1"></span>
+      <span class="ib" style="width:auto;padding:0 10px;">Undo</span>
+      <span class="ib" style="width:auto;padding:0 10px;">Cancel</span>
+      <span class="go" style="padding:4px 12px; white-space:nowrap;">Save changes</span>
+    </div>
+    <svg width="660" height="440" viewBox="0 0 660 440">
+      <defs>
+        <radialGradient id="hill10" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3a3326"/><stop offset="100%" stop-color="#1c1a15"/></radialGradient>
+        <filter id="glow10"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect x="0" y="0" width="660" height="440" rx="10" fill="#1a1813" stroke="#33302a"/>
+      <path d="M0,330 C 120,300 200,360 330,340 C 460,320 540,380 660,350 L660,440 L0,440 Z" fill="#14201f" opacity=".9"/>
+      <g fill="none" stroke="#3b3529" stroke-width="1.3">
+        <ellipse cx="350" cy="180" rx="120" ry="62" fill="url(#hill10)"/><ellipse cx="350" cy="180" rx="84" ry="40"/><ellipse cx="350" cy="180" rx="46" ry="20"/>
+      </g>
+      <text x="350" y="184" fill="#6b604a" font-family="Grotesk" font-size="11" letter-spacing="3" text-anchor="middle">STEEP SLOPE</text>
+      <!-- old leg straight over the slope -->
+      <line x1="200" y1="120" x2="500" y2="120" stroke="#6b717c" stroke-width="2.5" stroke-dasharray="7 7" opacity=".8"/>
+      <!-- the loop, with the new leg round the slope through a waypoint -->
+      <path d="M200,120 C 230,90 300,84 350,90 C 410,96 470,100 500,120 C 560,160 580,230 540,280 C 500,320 420,300 350,300 C 280,300 180,320 140,270 C 110,230 150,150 200,120 Z"
+            fill="none" stroke="#3fd0a0" stroke-width="4.5" filter="url(#glow10)" stroke-linejoin="round"/>
+      <!-- waypoint being dragged -->
+      <circle cx="350" cy="90" r="9" fill="#0b0d10" stroke="#eef0f4" stroke-width="3"/>
+      <path d="M350,90 L 350,118" stroke="#eef0f4" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <g transform="translate(362,96)"><path d="M0,0 L0,18 L5,13 L9,22 L12,21 L8,12 L15,12 Z" fill="#eef0f4" stroke="#0b0d10"/></g>
+      <rect x="376" y="58" width="168" height="26" fill="rgba(6,8,10,.9)" stroke="#2b3036"/>
+      <text x="386" y="75" fill="#b9bec8" font-family="Inter" font-size="12">waypoint – round the slope</text>
+      <!-- stops -->
+      <g stroke="#0b0d10" stroke-width="2">
+        <circle cx="200" cy="120" r="9" fill="#e8964a"/><circle cx="500" cy="120" r="9" fill="#b9c4d6"/>
+        <circle cx="540" cy="280" r="9" fill="#e8964a"/><circle cx="350" cy="300" r="9" fill="#e8964a"/>
+        <circle cx="140" cy="270" r="9" fill="#e8964a"/>
+      </g>
+      <!-- a stop being added -->
+      <circle cx="250" cy="306" r="9" fill="none" stroke="#3fd0a0" stroke-width="2.5" stroke-dasharray="4 3"/>
+      <text x="236" y="336" fill="#3fd0a0" font-family="Inter" font-size="12">+ stop</text>
+      <g font-family="Inter" font-size="12.5" fill="#b9bec8">
+        <line x1="24" y1="410" x2="54" y2="410" stroke="#6b717c" stroke-width="2.5" stroke-dasharray="6 5"/><text x="62" y="414">before</text>
+        <line x1="130" y1="410" x2="160" y2="410" stroke="#3fd0a0" stroke-width="4"/><text x="168" y="414">your way, walked along the ground when you save</text>
+      </g>
+    </svg>
+  </div>
+</div></section>
+
+
+
 </div>
 </body>
 </html>

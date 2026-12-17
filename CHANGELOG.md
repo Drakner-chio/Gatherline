@@ -1,5 +1,11 @@
 # Gatherline
 
+## v1.12.3
+
+- **Gamepad mode:** making or editing a route no longer takes the focus away from the name box when
+  it doesn't have it. In gamepad mode that could trip an "action only available to the Blizzard UI"
+  message after making a route, until the next /reload.
+
 ## v1.12.2
 
 - **Routes follow Shortest Path Forever 1.59.2:** the walking search no longer picks a longer walk

@@ -346,7 +346,12 @@ local function Sight() return newSight or GP.DEFAULTS.sight end
 
 local function ResetNew()
     newZone, picked, newSight, editing, prefixZone = nil, {}, nil, nil, nil
-    if nameBox then nameBox:SetText(L[""]); nameBox:ClearFocus() end
+    if nameBox then
+        nameBox:SetText(L[""])
+        -- only if it has it: in gamepad mode the focus is the on-screen keyboard's, and taking it
+        -- from addon code can taint Blizzard's gamepad code (an "action blocked" popup until /reload)
+        if nameBox:HasFocus() then nameBox:ClearFocus() end
+    end
 end
 
 local function EditInWindow(route)
@@ -359,7 +364,7 @@ local function EditInWindow(route)
         end
     end
     nameBox:SetText(route.name)
-    nameBox:ClearFocus()
+    if nameBox:HasFocus() then nameBox:ClearFocus() end
 end
 
 local function BuildNew(p, page)

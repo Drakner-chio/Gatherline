@@ -2646,6 +2646,23 @@ do
     f:Hide()
 end
 
+STEP("FarmHud: the minimap lines go with the minimap")
+do
+    local f = GP.mm
+    check(f:GetParent() ~= Minimap and f.__allPoints == Minimap, "anchored to the minimap, not its child")
+    Minimap:SetFrameStrata("HIGH")
+    GP.FollowMinimap(f)
+    check(f:GetFrameStrata() == "HIGH" and f:GetFrameLevel() > Minimap:GetFrameLevel(), "its strata, above it")
+    Minimap:Hide()
+    GP.FollowMinimap(f)
+    check(f:GetAlpha() == 0, "hidden with it")
+    Minimap:Show()
+    GP.FollowMinimap(f)
+    check(f:GetAlpha() == 1, "back with it")
+    Minimap:SetFrameStrata("LOW")
+    GP.FollowMinimap(f)
+end
+
 STEP("without GatherMate2")
 GatherMate2 = nil
 check(not GP:HasGatherMate())

@@ -5,6 +5,8 @@
 - **Gamepad mode:** making or editing a route no longer takes the focus away from the name box when
   it doesn't have it. In gamepad mode that could trip an "action only available to the Blizzard UI"
   message after making a route, until the next /reload.
+- **FarmHud:** the route line on the minimap now moves along with the minimap when FarmHud puts it in
+  the middle of the screen, instead of staying behind in the corner.
 
 ## v1.12.2
 

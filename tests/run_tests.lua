@@ -2663,6 +2663,43 @@ do
     GP.FollowMinimap(f)
 end
 
+STEP("gamepad mode: dropdowns open our own list")
+do
+    local T = ns.Theme
+    local picked
+    local keys = {}
+    for i = 1, 30 do keys[i] = i end
+    local d = T.Dropdown(UIParent, 160, keys, function(k) return "Zone " .. k end, function() return picked or 20 end, function(k) picked = k end)
+    d.menuTitle = "Zone"
+    rawset(d, "disabled", false); rawset(d, "menuLabels", false)
+    local menuCalls = 0
+    local oldMenu = MenuUtil
+    MenuUtil = { CreateContextMenu = function() menuCalls = menuCalls + 1 end }
+    T.FAKE_GAMEPAD = false
+    Click(d)
+    check(menuCalls == 1, "mouse and keyboard: the game's menu")
+    T.FAKE_GAMEPAD = true
+    Click(d)
+    check(menuCalls == 1, "gamepad: not the game's menu")
+    local f = GatherlineListMenu
+    check(f and f:IsShown() and f.catcher:IsShown(), "our list, and a click-outside catcher")
+    local shown = 0
+    for _, r in ipairs(f.rows) do if r:IsShown() then shown = shown + 1 end end
+    check(shown == 14, "14 rows at a time: " .. shown)
+    check(f.offset > 0 and f.offset + 1 <= 20 and 20 <= f.offset + 14, "the picked one in view")
+    f:GetScript("OnMouseWheel")(f, -1)
+    local after = f.offset
+    check(after > 0, "the wheel scrolls")
+    local row = f.rows[1]
+    Click(row)
+    check(picked == after + 1 and d:GetText() == "Zone " .. picked and not f:IsShown(), "a click picks and closes")
+    Click(d)
+    Click(f.catcher)
+    check(not f:IsShown() and not f.catcher:IsShown(), "a click outside closes")
+    T.FAKE_GAMEPAD = nil
+    MenuUtil = oldMenu
+end
+
 STEP("without GatherMate2")
 GatherMate2 = nil
 check(not GP:HasGatherMate())

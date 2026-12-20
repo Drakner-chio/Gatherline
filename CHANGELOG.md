@@ -2,9 +2,10 @@
 
 ## v1.12.3
 
-- **Gamepad mode:** making or editing a route no longer takes the focus away from the name box when
-  it doesn't have it. In gamepad mode that could trip an "action only available to the Blizzard UI"
-  message after making a route, until the next /reload.
+- **Gamepad mode:** making a route no longer brings up the "action only available to the Blizzard UI"
+  message. While gamepad mode is on, Gatherline's dropdowns (like the zone on New route) open a list
+  of their own: click to pick, scroll with the wheel or the bar, click outside or press Escape to
+  close. With mouse and keyboard they stay as they were.
 - **FarmHud:** the route line on the minimap now moves along with the minimap when FarmHud puts it in
   the middle of the screen, instead of staying behind in the corner.
 

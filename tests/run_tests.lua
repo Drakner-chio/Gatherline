@@ -788,7 +788,7 @@ for _, k in ipairs(GP.DISPLAY_KEYS) do
 end
 local listed = {}
 for _, k in ipairs(GP.DISPLAY_KEYS) do listed[k] = true end
-local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, navLearn = true, syncGroup = true, bagWarn = true }
+local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, navLearn = true, syncGroup = true, bagWarn = true, worldMarker = true }
 for k in pairs(GP.DEFAULTS) do
     check(listed[k] or notOnTab[k], k .. ": every setting on the tab is restored")
 end
@@ -2644,6 +2644,50 @@ do
     check(not route.foreverline and GP.db.foreverline == nil, "off: taken out")
     GP:RenameRoute(route, (route.name:gsub(" x$", "")))
     f:Hide()
+end
+
+STEP("the stop ahead on the game's marker in the world")
+do
+    local api = { version = 2 }
+    local fake = {}
+    function api.NavigateRoute(owner, stops) fake.cur = 1 return true end
+    function api.CurrentStop(owner) if fake.cur then return fake.cur end return nil, "none" end
+    function api.Ended() return nil, "none" end
+    function api.Cancel() fake.cur = nil return true end
+    local oldSPF = ShortestPathForever
+    ShortestPathForever = { API = api }
+    local route
+    for _, rr in ipairs(GP.db.routes) do if GP:NodeCount(rr) >= 4 then route = rr break end end
+    check(GP:StartNav(route, 1), "riding")
+    local s = GP:HudState()
+    local cur
+    for _, a in ipairs(s.ahead) do if a.current then cur = a end end
+    check(cur, "a stop ahead")
+    check(not GP:UpdateWorldMarker(), "no marker frame: no badge")
+    -- the game's marker and waypoint, as WoW Forever has them
+    SuperTrackedFrame = CreateFrame("Frame")
+    SuperTrackedFrame.Icon = SuperTrackedFrame:CreateTexture()
+    local wp = { uiMapID = route.mapID, position = { x = cur.x, y = cur.y } }
+    C_Map.HasUserWaypoint = function() return true end
+    C_Map.GetUserWaypoint = function() return wp end
+    C_SuperTrack = { IsSuperTrackingUserWaypoint = function() return true end }
+    GP.hudStateAt = nil
+    check(GP:UpdateWorldMarker(), "the waypoint is the stop: a badge")
+    local icon, text = GP:WorldMarkerState()
+    check(text and text ~= "", "it says what stands there: " .. tostring(text))
+    wp.position = { x = cur.x + 0.05, y = cur.y }
+    check(not GP:UpdateWorldMarker(), "the waypoint is a bend on the way: none")
+    wp.position = { x = cur.x, y = cur.y }
+    GP.db.worldMarker = false
+    check(not GP:UpdateWorldMarker(), "switched off: none")
+    GP.db.worldMarker = true
+    wp.uiMapID = route.mapID + 1
+    check(not GP:UpdateWorldMarker(), "another map: none")
+    GP:StopNav()
+    check(not GP:UpdateWorldMarker(), "not riding: none")
+    SuperTrackedFrame, C_SuperTrack = nil, nil
+    C_Map.HasUserWaypoint, C_Map.GetUserWaypoint = nil, nil
+    ShortestPathForever = oldSPF
 end
 
 STEP("without GatherMate2")

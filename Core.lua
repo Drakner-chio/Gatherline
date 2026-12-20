@@ -53,6 +53,7 @@ GP.DEFAULTS = {
     navReach = 30,         -- yards from a stop at which a ride moves on to the next
     navAhead = 10,         -- stops handed to Shortest Path at once (its numbered pins)
     navRespawn = 5,
+    worldMarker = true,    -- name and icon of the stop ahead on the game's marker in the world (WorldMarker.lua)
     bagWarn = 4,           -- warn while riding when bags are down to this many free slots (0 = never)
     navLearn = true,       -- smart laps use the regrowth times seen in each zone (never longer than navRespawn)
     syncGroup = true,      -- tell your group (Gatherline users) what you gather, and hear theirs        -- minutes a gathered node counts as gone: stops with only such nodes are skipped (0 = never)
@@ -2447,6 +2448,10 @@ SlashCmdList.GATHERLINE = function(msg)
         GP:OpenConfig()
     elseif cmd == "new" then
         GP:OpenConfig("new")
+    elseif cmd == "marker" then
+        GP.db.worldMarker = not GP.db.worldMarker
+        Print(GP.db.worldMarker and L["the stop ahead is marked in the world."] or L["the stop ahead is no longer marked in the world."])
+        if GP.UpdateWorldMarker then GP:UpdateWorldMarker() end
     elseif cmd == "news" or cmd == "neu" then
         GP:ShowNews()
     elseif cmd == "skipped" or cmd == "skip" then

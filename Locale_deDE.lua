@@ -602,5 +602,8 @@ ns.TRANSLATIONS.deDE = {
     ["|cffffd100%s|r is marked for Foreverline. The Foreverline app puts it on %s when you log out or /reload."] = "|cffffd100%s|r ist für Foreverline markiert. Die Foreverline-App stellt sie beim Ausloggen oder /reload auf %s.",
     ["Share on Foreverline (goes up once the Foreverline app is out)"] = "Auf Foreverline teilen (geht hoch, sobald die Foreverline-App da ist)",
     ["|cffffd100%s|r is marked for Foreverline. It goes up once the Foreverline app is out."] = "|cffffd100%s|r ist für Foreverline markiert. Sie geht hoch, sobald die Foreverline-App da ist.",
+    -- Marker in der Welt (Prototyp)
+    ["the stop ahead is marked in the world."] = "der nächste Halt wird in der Spielwelt markiert.",
+    ["the stop ahead is no longer marked in the world."] = "der nächste Halt wird nicht mehr in der Spielwelt markiert.",
 }
 ns.UseTranslations()

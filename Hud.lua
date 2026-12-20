@@ -697,6 +697,7 @@ local function TrackingIcon()
     end
 end
 GP.HudTrackingIcon = TrackingIcon
+GP.HudSpellIcon = SpellIcon
 -- Key Bindings: the header and the key's name
 _G.BINDING_HEADER_GATHERLINE = "Gatherline"
 _G["BINDING_NAME_CLICK GatherlineTrackButton:LeftButton"] = L["Switch to the search the next stop needs"]

@@ -58,6 +58,7 @@ GP.DEFAULTS = {
     navLearn = true,       -- smart laps use the regrowth times seen in each zone (never longer than navRespawn)
     syncGroup = true,      -- tell your group (Gatherline users) what you gather, and hear theirs        -- minutes a gathered node counts as gone: stops with only such nodes are skipped (0 = never)
     navLabel = "both",     -- what a stop is called: "number" (Wegpunkt 3/42), "nodes" (what's there), "both"
+    skipWater = true,         -- routes leave out nodes in water (on the walking map), you'd have to swim to them
     onlyGatherable = false,   -- New route lists only the nodes your Herbalism / Mining can gather
     walkRoutes = true,     -- work routes out with walks over the ground (Shortest Path's walking maps)
 }
@@ -427,14 +428,24 @@ function GP:GatherZones()
 end
 
 -- The nodes a route is made from, as { x, y } map positions (none on the skip list)
+-- In water on the walking map (nil: can't tell)
+function GP:NodeInWater(mapID, x, y)
+    return self.Walk and self.Walk.InWater and self.Walk.InWater(mapID, x, y) or false
+end
+
 function GP:CollectNodes(mapID, kinds)
     local pts = {}
     local skip = self.db.skip
+    local dry = self.db.skipWater
+    local wet = 0
     for kind, names in pairs(kinds) do
         self:EachNode(mapID, kind, function(x, y, name)
-            if names[name] and not skip[name] then pts[#pts + 1] = { x, y } end
+            if names[name] and not skip[name] then
+                if dry and self:NodeInWater(mapID, x, y) then wet = wet + 1 else pts[#pts + 1] = { x, y } end
+            end
         end)
     end
+    self.lastWet = wet   -- left out for being in water (Build says so)
     -- the same order every time, whatever order GatherMate2 gives them in
     table.sort(pts, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
     return pts
@@ -700,8 +711,15 @@ end
 
 function GP:TabooNote(route)
     local n = route.taboo or 0
-    if n <= 0 then return "" end
-    return n == 1 and L[" 1 node in a no-go area left out."] or L[" %d nodes in no-go areas left out."]:format(n)
+    local text = ""
+    if n > 0 then
+        text = n == 1 and L[" 1 node in a no-go area left out."] or L[" %d nodes in no-go areas left out."]:format(n)
+    end
+    local w = route.wet or 0
+    if w > 0 then
+        text = text .. (w == 1 and L[" 1 node in water left out."] or L[" %d nodes in water left out."]:format(w))
+    end
+    return text
 end
 
 -- Rebuilds every route on a map, one after another
@@ -1093,6 +1111,7 @@ local function Build(route)
     route.drawn = route.walked and TraceLines(route, stops, w, h) or nil
     route.nodes = #pts
     route.taboo = #raw - #pts   -- left out: in taboo areas
+    route.wet = (GP.lastWet or 0) > 0 and GP.lastWet or nil   -- left out: in water
     if manual and manual.vias and route.drawn then GP.FitLength(route) end
     route.length = GP:RouteLength(route)
     return #pts
@@ -1474,6 +1493,7 @@ end
 -- or its "route passes within" distance of the line) is left alone.
 function GP:AddNode(mapID, kind, x, y, name)
     if not self.db.autoAdd or self:IsSkipped(name) then return 0 end
+    if self.db.skipWater and self:NodeInWater(mapID, x, y) then return 0 end
     local w, h = Yards(mapID)
     if InsideAny(mapID, x * w, y * h) then return 0 end   -- in a taboo area
     local walls = WallsFor(mapID, { floor(x * w) - 300, floor(y * h) - 300, floor(x * w) + 300, floor(y * h) + 300 })

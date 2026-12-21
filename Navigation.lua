@@ -399,6 +399,16 @@ function GP:StartNav(route, laps)
     nav.members = ok and members or nil
     nav.kindAt = ok and kindAt or nil
     nav.mainAt = ok and mainAt or nil
+    -- stops in water (on the walking map): their name says so, everywhere it shows
+    if nav.labels then
+        for i = 1, nav.n do
+            if GP:NodeInWater(route.mapID, nav.points[2 * i - 1], nav.points[2 * i]) then
+                nav.labels[i] = (nav.labels[i] and (nav.labels[i] .. " ") or "") .. L["(in water)"]
+                nav.water = nav.water or {}
+                nav.water[i] = true
+            end
+        end
+    end
     if not Send(1) and not InCombat() then
         nav = nil
         Print(L["Shortest Path Forever won't take the route. Is its Journeys guidance switched on?"])

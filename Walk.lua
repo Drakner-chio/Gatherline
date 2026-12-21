@@ -16,6 +16,7 @@ local GP = ns.GP
 local Path = ns.Path
 
 local Walk = {}
+local floor = math.floor
 GP.Walk = Walk
 
 -- Our copy keeps its own decoded tiles next to Shortest Path's: a smaller cache
@@ -62,6 +63,30 @@ function Walk.Ready(mapID)
     if not p then return false, "the game can't place this zone" end
     if not Path.HasData(p.map) then return false, "there's no walking map for this continent" end
     return true
+end
+
+-- Whether a zone map position is in water on the walking map (its ground there
+-- is water to swim through); nil when it can't tell. Kept per spot.
+local wet = {}
+function Walk.InWater(mapID, x, y)
+    local key = mapID .. ":" .. floor(x * 10000 + 0.5) .. ":" .. floor(y * 10000 + 0.5)
+    local known = wet[key]
+    if known ~= nil then return known end
+    if not (Walk.Ready(mapID) and ns.PathGrid) then return nil end
+    local p = Walk.Point(mapID, x, y)
+    if not p then return nil end
+    local G = ns.PathGrid
+    local ok, result = pcall(function()
+        local st = G.State(p.map)
+        if not st then return nil end
+        local k, lc = G.locate(st, p.x, p.y)
+        local val = k and G.grid(st, k)
+        if not val then return nil end
+        return val[lc + 1] == 2
+    end)
+    if not ok or result == nil then return nil end
+    wet[key] = result
+    return result
 end
 
 -- Yards on foot from a to b (zone map positions), worked out over the next

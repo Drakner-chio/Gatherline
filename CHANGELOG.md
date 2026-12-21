@@ -2,6 +2,10 @@
 
 ## v1.13.0
 
+- **Nodes in water:** a new switch on New route, *Leave out nodes in water* (on to start with), keeps
+  nodes you'd have to swim to out of the route, so it stays on land (in Azshara's bay, say). The
+  route's note says how many were left out. With it off they go in, and their stops say *(in water)*
+  on the HUD and the arrow.
 - **One count on the arrow:** Shortest Path Forever now gets one stop at a time, so its marker and
   tracker read only Gatherline's own count ("13/55: Truesilver Deposit") instead of adding
   "Stop 1 of 10" in front. *Guidance → Stops shown ahead* still lets you hand it more (for its numbered

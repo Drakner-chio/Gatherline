@@ -500,6 +500,19 @@ local function BuildNew(p, page)
     AddRefresher(function() only:SetOn(GP.db.onlyGatherable) end)
     refs.onlySwitch = only
 
+    local dry = T.LabeledSwitch(p, "Leave out nodes in water", COL2, y - 122)
+    dry:SetScript("OnClick", function(self)
+        GP.db.skipWater = not self:IsOn()
+        GP:RefreshConfig()
+    end)
+    T.Tooltip(dry, "Leave out nodes in water",
+        "Nodes that lie in water on Shortest Path Forever's walking map (you'd have to swim to them) stay out of the route, so it keeps to land. Off: they go in, and their stops say (in water). Applies when a route is made or rebuilt.")
+    AddRefresher(function()
+        dry:SetOn(GP.db.skipWater)
+        dry:SetDisabled(not (GP.Walk and GP.Walk.Ready(newZone or GP:PlayerMap() or 0)))
+    end)
+    refs.drySwitch = dry
+
     local make = FlatButton(p, "Make route", 130, 26)
     make:SetPoint("TOPRIGHT", 0, y - 40)
     refs.makeButton = make

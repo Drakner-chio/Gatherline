@@ -788,7 +788,7 @@ for _, k in ipairs(GP.DISPLAY_KEYS) do
 end
 local listed = {}
 for _, k in ipairs(GP.DISPLAY_KEYS) do listed[k] = true end
-local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, navLearn = true, syncGroup = true, bagWarn = true, worldMarker = true }
+local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, skipWater = true, navLearn = true, syncGroup = true, bagWarn = true, worldMarker = true }
 for k in pairs(GP.DEFAULTS) do
     check(listed[k] or notOnTab[k], k .. ": every setting on the tab is restored")
 end
@@ -2796,6 +2796,24 @@ do
     check(hidden, "marked in the zone's list")
     gm.nodeIDs, gm.nodeTextures, gm.db = nil, nil, nil
     check(not GP:HiddenInGatherMate("Herb Gathering", "Silverleaf"), "nothing to read: not hidden")
+end
+
+STEP("nodes in water")
+do
+    local kinds = { ["Herb Gathering"] = { Peacebloom = true, Silverleaf = true, Earthroot = true } }
+    local all = #GP:CollectNodes(E, kinds)
+    local inWater = GP.Walk.InWater
+    GP.Walk.InWater = function(mapID, x, y) return x < 0.5 end
+    GP.db.skipWater = true
+    local dry = GP:CollectNodes(E, kinds)
+    check(#dry < all and GP.lastWet == all - #dry, "in water left out: " .. #dry .. " of " .. all)
+    for _, p in ipairs(dry) do check(p[1] >= 0.5, "only dry ones") end
+    check(GP:TabooNote({ wet = 3 }):find("3 nodes in water"), "the note says so")
+    check(GP:AddNode(E, "Herb Gathering", 0.2, 0.2, "Peacebloom") == 0, "a new one in water doesn't join")
+    GP.db.skipWater = false
+    check(#GP:CollectNodes(E, kinds) == all, "off: all of them")
+    GP.db.skipWater = true
+    GP.Walk.InWater = inWater
 end
 
 STEP("without GatherMate2")

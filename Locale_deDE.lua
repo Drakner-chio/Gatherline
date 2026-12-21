@@ -607,5 +607,11 @@ ns.TRANSLATIONS.deDE = {
     -- Marker in der Welt (Prototyp)
     ["the stop ahead is marked in the world."] = "der nächste Halt wird in der Spielwelt markiert.",
     ["the stop ahead is no longer marked in the world."] = "der nächste Halt wird nicht mehr in der Spielwelt markiert.",
+    -- Wasser
+    ["(in water)"] = "(im Wasser)",
+    ["Leave out nodes in water"] = "Vorkommen im Wasser auslassen",
+    ["Nodes that lie in water on Shortest Path Forever's walking map (you'd have to swim to them) stay out of the route, so it keeps to land. Off: they go in, and their stops say (in water). Applies when a route is made or rebuilt."] = "Vorkommen, die laut Laufkarte von Shortest Path Forever im Wasser liegen (man müsste hinschwimmen), bleiben aus der Route, damit sie an Land bleibt. Aus: Sie kommen rein, und ihre Halte zeigen (im Wasser). Gilt beim Erstellen und Neu erstellen.",
+    [" 1 node in water left out."] = " 1 Vorkommen im Wasser ausgelassen.",
+    [" %d nodes in water left out."] = " %d Vorkommen im Wasser ausgelassen.",
 }
 ns.UseTranslations()

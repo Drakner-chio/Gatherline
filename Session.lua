@@ -294,14 +294,62 @@ function GP:StatsLine(route)
 end
 
 ---------------------------------------------------------------------------
--- What loot is worth: Auctionator's price, if it's there
----------------------------------------------------------------------------
+-- What an item is worth at the auction house, in copper: Auctionator's price, else
+-- TradeSkillMaster's market value, else Auctioneer's (whichever is installed and knows it).
+-- item: an item ID or an item link.
+local function ItemID(item)
+    if type(item) == "number" then return item end
+    if type(item) == "string" then return tonumber(item:match("item:(%d+)")) end
+end
+
+GP.PRICE_SOURCES = {
+    { name = "Auctionator", get = function(item)
+        local A = _G.Auctionator
+        local api = type(A) == "table" and A.API and A.API.v1
+        if not api then return nil end
+        if type(item) == "number" then
+            if type(api.GetAuctionPriceByItemID) ~= "function" then return nil end
+            return api.GetAuctionPriceByItemID(ADDON, item)
+        end
+        if type(api.GetAuctionPriceByItemLink) ~= "function" then return nil end
+        return api.GetAuctionPriceByItemLink(ADDON, item)
+    end },
+    { name = "TradeSkillMaster", get = function(item)
+        local T = _G.TSM_API
+        if type(T) ~= "table" or type(T.GetCustomPriceValue) ~= "function" then return nil end
+        local id = ItemID(item)
+        if not id then return nil end
+        return T.GetCustomPriceValue("DBMarket", "i:" .. id) or T.GetCustomPriceValue("DBMinBuyout", "i:" .. id)
+    end },
+    { name = "Auctioneer", get = function(item)
+        local A = _G.AucAdvanced
+        local api = type(A) == "table" and A.API
+        if not (api and type(api.GetMarketValue) == "function") then return nil end
+        local link = type(item) == "string" and item or ("item:" .. item)
+        return api.GetMarketValue(link)
+    end },
+}
+
+function GP:ItemPrice(item)
+    if not item then return nil end
+    for _, src in ipairs(self.PRICE_SOURCES) do
+        local ok, price = pcall(src.get, item)
+        if ok and type(price) == "number" and price > 0 then return price, src.name end
+    end
+end
+
+-- The price addons there are (Auctionator, TradeSkillMaster, Auctioneer), or nil
+function GP:PriceSourceNames()
+    local names = {}
+    if type(_G.Auctionator) == "table" and _G.Auctionator.API and _G.Auctionator.API.v1 then names[#names + 1] = "Auctionator" end
+    if type(_G.TSM_API) == "table" and type(_G.TSM_API.GetCustomPriceValue) == "function" then names[#names + 1] = "TradeSkillMaster" end
+    if type(_G.AucAdvanced) == "table" and _G.AucAdvanced.API and type(_G.AucAdvanced.API.GetMarketValue) == "function" then names[#names + 1] = "Auctioneer" end
+    return #names > 0 and names or nil
+end
+
+-- What loot is worth (a link): the auction price, if a price addon knows it
 function GP:ItemValue(link)
-    local A = _G.Auctionator
-    local api = type(A) == "table" and A.API and A.API.v1
-    if not (api and type(api.GetAuctionPriceByItemLink) == "function") then return nil end
-    local ok, price = pcall(api.GetAuctionPriceByItemLink, ADDON, link)
-    if ok and type(price) == "number" then return price end
+    return (self:ItemPrice(link))
 end
 
 -- "You receive loot: %sx%d." as a Lua pattern

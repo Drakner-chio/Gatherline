@@ -524,9 +524,6 @@ ns.TRANSLATIONS.deDE = {
     ["Gatherline users in your group tell each other what they gather: the laps then skip a stop your friend just picked clean too. Routes can be sent to them from Share."] = "Gatherline-Nutzer in deiner Gruppe sagen sich gegenseitig, was sie abbauen: Die Runden lassen dann auch Wegpunkte aus, die dein Freund gerade leer gemacht hat. Routen kannst du ihnen über Teilen schicken.",
     ["Each lap counts for the route's statistics; /gl stats shows them."] = "Jede Runde zählt für die Statistik der Route; /gl stats zeigt sie.",
     -- Wo lohnt es sich, Taschen, Suche umschalten (1.10.0)
-    ["needs |cffffd100Auctionator|r with prices scanned at the auction house, to know what the nodes are worth."] = "braucht |cffffd100Auctionator|r mit gescannten Auktionshauspreisen, um zu wissen, was die Vorkommen wert sind.",
-    ["no zone has nodes you can gather with prices Auctionator knows yet. Scan the auction house, then try again."] = "noch keine Zone hat Vorkommen, die du abbauen kannst und deren Preise Auctionator kennt. Scanne das Auktionshaus und versuch es noch mal.",
-    ["where it pays (every node of a zone gathered once, at Auctionator's prices):"] = "wo es sich lohnt (alle Vorkommen einer Zone einmal abgebaut, zu Auctionator-Preisen):",
     ["%s ×%d (%s each)"] = "%s ×%d (je %s)",
     ["|cffff6040your bags are full|r – gathering won't fit any more."] = "|cffff6040deine Taschen sind voll|r – es passt nichts mehr hinein.",
     ["|cffff6040only %d bag slots free|r."] = "|cffff6040nur noch %d Taschenplätze frei|r.",
@@ -539,7 +536,6 @@ ns.TRANSLATIONS.deDE = {
     ["A key for it: Key Bindings, Gatherline."] = "Eine Taste dafür: Tastaturbelegung, Gatherline.",
     ["Best gold?"] = "Wo lohnt's?",
     ["Skill up?"] = "Wo skillen?",
-    ["Works out what every zone's herbs and ores you can gather are worth, at Auctionator's prices (what a node yields on average, from the Classic database), lists the best zones in chat and picks the best one here with its most valuable nodes on."] = "Rechnet aus, was die Kräuter und Erze jeder Zone wert sind, die du abbauen kannst – zu Auctionator-Preisen (was ein Vorkommen im Schnitt bringt, aus der Classic-Datenbank). Listet die besten Zonen im Chat und wählt hier die beste mit ihren wertvollsten Vorkommen aus.",
     ["Warn at free bag slots"] = "Warnen bei freien Taschenplätzen",
     ["While you ride, a warning in chat (with a sound) and on the lap card once your bags are down to this many free slots."] = "Beim Reiten eine Warnung im Chat (mit Ton) und auf der Rundenkarte, sobald nur noch so viele Taschenplätze frei sind.",
     ["Tracking button"] = "Such-Knopf",
@@ -613,5 +609,20 @@ ns.TRANSLATIONS.deDE = {
     ["Nodes that lie in water on Shortest Path Forever's walking map (you'd have to swim to them) stay out of the route, so it keeps to land. Off: they go in, and their stops say (in water). Applies when a route is made or rebuilt."] = "Vorkommen, die laut Laufkarte von Shortest Path Forever im Wasser liegen (man müsste hinschwimmen), bleiben aus der Route, damit sie an Land bleibt. Aus: Sie kommen rein, und ihre Halte zeigen (im Wasser). Gilt beim Erstellen und Neu erstellen.",
     [" 1 node in water left out."] = " 1 Vorkommen im Wasser ausgelassen.",
     [" %d nodes in water left out."] = " %d Vorkommen im Wasser ausgelassen.",
+    -- 1.14.0
+    ["No lens with FarmHud"] = "Keine Linse mit FarmHud",
+    ["While FarmHud shows its big minimap in the middle of the screen, the ground lens steps aside: FarmHud already shows the route round you there."] = "Solange FarmHud seine große Minimap in der Bildschirmmitte zeigt, tritt die Bodenlinse zur Seite: FarmHud zeigt die Route um dich herum dort schon.",
+    ["Icon on the marker"] = "Symbol am Marker",
+    ["Beside the game's marker in the world (which Shortest Path Forever sets), the icon of the node at the stop you head for, grey if it's likely been picked. Not while the marker sits at the screen's edge. Also /gl marker."] = "Neben dem Marker in der Spielwelt (den Shortest Path Forever setzt) das Symbol des Vorkommens am nächsten Halt, grau, wenn es wohl schon abgebaut ist. Nicht, solange der Marker am Bildschirmrand klebt. Auch /gl marker.",
+    -- Preis-Addons (1.14.0)
+    ["needs a price addon (|cffffd100Auctionator|r, |cffffd100TradeSkillMaster|r or |cffffd100Auctioneer|r) with prices from the auction house, to know what the nodes are worth."] = "braucht ein Preis-Addon (|cffffd100Auctionator|r, |cffffd100TradeSkillMaster|r oder |cffffd100Auctioneer|r) mit Preisen aus dem Auktionshaus, um zu wissen, was die Vorkommen wert sind.",
+    ["no zone has nodes you can gather with prices your price addon knows yet. Scan the auction house, then try again."] = "noch keine Zone hat Vorkommen, die du sammeln kannst und deren Preise dein Preis-Addon kennt. Scanne das Auktionshaus und versuch es nochmal.",
+    ["where it pays (every node of a zone gathered once, at auction house prices):"] = "wo es sich lohnt (jedes Vorkommen einer Zone einmal gesammelt, zu Auktionshauspreisen):",
+    ["Works out what every zone's herbs and ores you can gather are worth, at auction house prices from Auctionator, TradeSkillMaster or Auctioneer (what a node yields on average, from the Classic database), lists the best zones in chat and picks the best one here with its most valuable nodes on."] = "Rechnet aus, was die Kräuter und Erze jeder Zone wert sind, die du sammeln kannst, zu Auktionshauspreisen aus Auctionator, TradeSkillMaster oder Auctioneer (was ein Vorkommen im Schnitt bringt, aus der Classic-Datenbank), listet die besten Zonen im Chat und wählt hier die beste mit ihren wertvollsten Vorkommen.",
+    -- Leiste (LibDataBroker)
+    ["Not riding a route."] = "Du fährst gerade keine Route.",
+    ["Left-click: open Gatherline"] = "Linksklick: Gatherline öffnen",
+    ["Right-click: start or stop riding the best route here"] = "Rechtsklick: beste Route hier starten oder anhalten",
+    ["no route here yet."] = "hier gibt es noch keine Route.",
 }
 ns.UseTranslations()

@@ -2419,7 +2419,16 @@ do
     check(on > 0, "with its valuable nodes on")
     Auctionator, GP.FAKE_RANKS = nil, nil
     Click(ui.paysButton)
-    check(logHas("needs |cffffd100Auctionator"), "without prices: says what it needs")
+    check(logHas("needs a price addon"), "without prices: says what it needs")
+    -- TradeSkillMaster or Auctioneer instead of Auctionator
+    TSM_API = { GetCustomPriceValue = function(src, s) if src == "DBMarket" and s == "i:765" then return 40 end end }
+    check(GP:HasPrices() and GP:ItemPrice(765) == 40 and select(2, GP:ItemPrice(765)) == "TradeSkillMaster", "TradeSkillMaster's market value")
+    check(GP:ItemValue("|cffffffff|Hitem:765::::::::|h[Silverleaf]|h|r") == 40, "by link too")
+    TSM_API = nil
+    AucAdvanced = { API = { GetMarketValue = function(link) if link:find("item:765") then return 55 end end } }
+    check(GP:ItemPrice(765) == 55 and select(2, GP:ItemPrice(765)) == "Auctioneer", "Auctioneer's market value")
+    AucAdvanced = nil
+    check(not GP:HasPrices() and GP:ItemPrice(765) == nil, "none: no price")
 
     -- bags filling up, while riding
     local isNav = GP.IsNavigating
@@ -2814,6 +2823,32 @@ do
     check(#GP:CollectNodes(E, kinds) == all, "off: all of them")
     GP.db.skipWater = true
     GP.Walk.InWater = inWater
+end
+
+STEP("a button for the bar addons (LibDataBroker)")
+do
+    check(GP:SetupBroker() == nil, "no bar addon, no library: nothing")
+    local made
+    LibStub = function(name, quiet)
+        if name == "LibDataBroker-1.1" then
+            return { NewDataObject = function(_, n, o) made = o; o.name = n; return o end }
+        end
+    end
+    local o = GP:SetupBroker()
+    check(o and o.name == "Gatherline" and o.type == "data source" and o.text == "Gatherline", "a data source")
+    check(GP:SetupBroker() == o, "just once")
+    local lines = {}
+    o.OnTooltipShow({ AddLine = function(_, t) lines[#lines + 1] = t end })
+    check(lines[1] == "Gatherline" and #lines >= 3, "its tooltip")
+    o.OnClick(nil, "LeftButton")
+    check(GP.config:IsShown(), "left-click opens Gatherline")
+    LibStub = nil
+end
+
+STEP("FarmHud: the lens steps aside")
+do
+    local hs = GP:HudSettings()
+    check(hs.farmHud == true, "on to start with")
 end
 
 STEP("without GatherMate2")

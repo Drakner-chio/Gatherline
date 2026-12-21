@@ -26,6 +26,7 @@ local DOT = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 GP.HUD_DEFAULTS = {
     compass = true, lens = false, card = true, track = true,
     scale = 100, alpha = 90, lensRange = 100, locked = true, combat = true,
+    farmHud = true,   -- the lens steps aside while FarmHud's minimap is up (it shows the same)
     -- the lens's writing: what the stop ahead says and where, where the reach line goes
     lensName = "both", lensNameAt = "right", lensRangeAt = "above",
     pos = {},
@@ -823,8 +824,9 @@ local function Tick()
     local c = parts.compass
     if c and not h.pos.compass and (SpfCompass() ~= nil) ~= (c.underSpf == true) then Place(c) end
     local combat = InCombatLockdown and InCombatLockdown()
+    local farmHud = h.farmHud and FarmHud and FarmHud.IsShown and FarmHud:IsShown()
     for key, f in pairs(parts) do
-        local want = on and h[key]
+        local want = on and h[key] and not (key == "lens" and farmHud)
         if key == "track" then
             -- secure: shown, hidden and set only out of combat
             if not combat then

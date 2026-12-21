@@ -181,22 +181,18 @@ end)
 function GP:NodeValue(name)
     local en = ns.NODE_EN and ns.NODE_EN[name] or name
     local loot = ns.NODE_LOOT and ns.NODE_LOOT[en]
-    local A = _G.Auctionator
-    local api = type(A) == "table" and A.API and A.API.v1
-    if not (loot and api and type(api.GetAuctionPriceByItemID) == "function") then return nil end
+    if not loot then return nil end
     local total, any = 0, false
     for k = 1, #loot, 2 do
-        local ok, price = pcall(api.GetAuctionPriceByItemID, ADDON, loot[k])
-        if ok and type(price) == "number" then
-            total, any = total + price * loot[k + 1], true
-        end
+        local price = self:ItemPrice(loot[k])
+        if price then total, any = total + price * loot[k + 1], true end
     end
     return any and total or nil
 end
 
+-- Whether a price addon is there (Auctionator, TradeSkillMaster or Auctioneer)
 function GP:HasPrices()
-    local A = _G.Auctionator
-    return type(A) == "table" and A.API and A.API.v1 and type(A.API.v1.GetAuctionPriceByItemID) == "function" and true or false
+    return self:PriceSourceNames() ~= nil
 end
 
 -- Zones ranked by the worth of all their nodes you can gather, best first:
@@ -232,15 +228,15 @@ end
 -- Says where it pays; returns the best zone (nil if none)
 function GP:PrintPays()
     if not self:HasPrices() then
-        Print(L["needs |cffffd100Auctionator|r with prices scanned at the auction house, to know what the nodes are worth."])
+        Print(L["needs a price addon (|cffffd100Auctionator|r, |cffffd100TradeSkillMaster|r or |cffffd100Auctioneer|r) with prices from the auction house, to know what the nodes are worth."])
         return nil
     end
     local zones = self:PayZones()
     if #zones == 0 then
-        Print(L["no zone has nodes you can gather with prices Auctionator knows yet. Scan the auction house, then try again."])
+        Print(L["no zone has nodes you can gather with prices your price addon knows yet. Scan the auction house, then try again."])
         return nil
     end
-    Print(L["where it pays (every node of a zone gathered once, at Auctionator's prices):"])
+    Print(L["where it pays (every node of a zone gathered once, at auction house prices):"])
     for i = 1, math.min(#zones, self.SKILL_ZONES_SHOWN) do
         local z = zones[i]
         local parts = {}

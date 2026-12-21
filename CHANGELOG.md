@@ -1,5 +1,19 @@
 # Gatherline
 
+## v1.14.0
+
+- **Ready for Shortest Path Forever 1.60:** its next version brings new walking maps; Gatherline reads
+  those as well as the current ones, so routes keep following the ground when you update.
+- **More price addons:** *Best gold*, gold an hour and loot values now also use TradeSkillMaster's or
+  Auctioneer's prices when Auctionator isn't there.
+- **A button for your bar:** with Titan Panel, Bazooka, ChocolateBar or another bar addon, Gatherline
+  shows the stop and lap time while you ride. Left-click opens Gatherline, right-click starts or stops
+  the best route in your zone; the tooltip shows the route's laps, nodes and gold an hour.
+- **Icon on the marker** can now be switched under *Guidance → On the map while you ride* (it was only
+  `/gl marker`).
+- **FarmHud:** while FarmHud's big minimap is up, the ground lens steps aside (*Gathering HUD → No lens
+  with FarmHud*).
+
 ## v1.13.0
 
 - **The stop in the world:** while you ride a route, the stop you head for gets its node's icon beside

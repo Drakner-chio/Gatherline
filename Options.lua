@@ -403,7 +403,7 @@ local function BuildNew(p, page)
         end
         GP:RefreshConfig()
     end)
-    T.Tooltip(pays, "Best gold?", "Works out what every zone's herbs and ores you can gather are worth, at Auctionator's prices (what a node yields on average, from the Classic database), lists the best zones in chat and picks the best one here with its most valuable nodes on.")
+    T.Tooltip(pays, "Best gold?", "Works out what every zone's herbs and ores you can gather are worth, at auction house prices from Auctionator, TradeSkillMaster or Auctioneer (what a node yields on average, from the Classic database), lists the best zones in chat and picks the best one here with its most valuable nodes on.")
     refs.paysButton = pays
     local skill = FlatButton(p, "Skill up?", 104)
     skill:SetPoint("RIGHT", pays, "LEFT", -6, 0)
@@ -1361,6 +1361,8 @@ local function BuildHud(p)
         "A button that shows the search the stop ahead needs (Find Herbs, Find Minerals) and lights up when it isn't on. Click it, or give it a key (Key Bindings, Gatherline), to switch. It can't change while you're in combat.")
     refs.hudCombat = HudSwitch(card, "Show in combat", COL2, -30, "combat",
         "Off: the HUD steps aside while you fight.")
+    refs.hudFarmHud = HudSwitch(card, "No lens with FarmHud", COL2, -120, "farmHud",
+        "While FarmHud shows its big minimap in the middle of the screen, the ground lens steps aside: FarmHud already shows the route round you there.")
     refs.bagWarn = T.Slider(card, "Warn at free bag slots", COL2, -62, 244,
         function() return GP.db.bagWarn end,
         function(v) GP.db.bagWarn = v end,
@@ -1507,6 +1509,8 @@ local function BuildRiding(p)
     T.Note(card2, "What the arrow and the tracker call each stop. \"What's there\" names the nodes the stop takes you past (as GatherMate2 or GatherLite names them); a stop with none keeps its number. Changes show from the next stops handed over.", 12, -60, PAGE_W - 24)
 
     local card4 = Card(p, "On the map while you ride", 0, -220, PAGE_W, 90)
+    refs.markerSwitch = Setting(card4, "Icon on the marker", COL2, -30, "worldMarker",
+        "Beside the game's marker in the world (which Shortest Path Forever sets), the icon of the node at the stop you head for, grey if it's likely been picked. Not while the marker sits at the screen's edge. Also /gl marker.")
     refs.arrowsSwitch = Setting(card4, "Show arrows", 12, -30, "arrows",
         "Small arrows along every route's line, on the world map and the minimap, showing which way round to ride the loop.")
     T.Note(card4, "Which way each route is ridden: the round arrow on its card (clockwise or anticlockwise); click it to turn the route round.", COL2, -30, PAGE_W - COL2 - 12)

@@ -1,4 +1,4 @@
--- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (commit 8cf0cfed (1.59.2)),
+-- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (commit ee567227 (1.60.1-beta.1+)),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace, reading the walking maps Shortest Path Forever loads (ShortestPathForeverPathData).
 ---@class SPFNamespace
@@ -242,7 +242,7 @@ end
 ---@param callback fun(points: SPFWalkPoints?, cost: number|string, job: SPFPathJob)
 ---@param waterWalking? boolean
 ---@param hazards? SPFHazards
----@param snapGoal? boolean End at the final walking node when the requested goal cannot be reached directly.
+---@param snapGoal? boolean|"blocked" True ends off-mesh goals on the grid. "blocked" keeps a clear off-mesh approach.
 ---@return SPFPathJob
 function Path.Find(map, from, to, callback, waterWalking, hazards, snapGoal)
 	return enqueue({

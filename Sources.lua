@@ -44,6 +44,27 @@ function GM.EachNode(mapID, kind, fn)
     end)
 end
 
+-- GatherMate2's own icon for a node ("Interface\\AddOns\\GatherMate2\\Artwork\\...")
+function GM.Icon(kind, name)
+    local gm = GM.Get()
+    if not gm then return nil end
+    local ids, tex = rawget(gm, "nodeIDs"), rawget(gm, "nodeTextures")
+    local id = type(ids) == "table" and type(ids[kind]) == "table" and ids[kind][name]
+    local icon = id and type(tex) == "table" and type(tex[kind]) == "table" and tex[kind][id]
+    return type(icon) == "string" and icon or nil
+end
+
+-- Switched off in GatherMate2's filter (its options, Filters): not shown on its maps
+function GM.Hidden(kind, name)
+    local gm = GM.Get()
+    if not gm then return false end
+    local ok, hidden = pcall(function()
+        local id = gm.nodeIDs[kind][name]
+        return id ~= nil and gm.db.profile.filter[kind][id] == false
+    end)
+    return ok and hidden or false
+end
+
 function GM.Zones(found)
     local gm = GM.Get()
     if not gm or type(gm.gmdbs) ~= "table" then return end
@@ -198,6 +219,17 @@ function Sources.Active()
 end
 
 function GP:HasNodeSource() return #Sources.Active() > 0 end
+
+-- A node's icon: GatherMate2's own, so it looks as on the minimap; else the search spell's
+function GP:NodeIcon(kind, name)
+    local icon = name and GM.Icon(kind, name)
+    if icon then return icon end
+    local id = kind and self.TRACK_SPELLS and self.TRACK_SPELLS[kind]
+    return id and self.HudSpellIcon and self.HudSpellIcon(id) or nil
+end
+
+-- Switched off in GatherMate2's filter: Select all on New route leaves it out
+function GP:HiddenInGatherMate(kind, name) return GM.Hidden(kind, name) end
 
 -- "GatherMate2", "GatherLite" or "GatherMate2 and GatherLite"
 function GP:SourceNames()

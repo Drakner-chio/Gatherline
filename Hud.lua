@@ -371,7 +371,8 @@ local function UpdateCompass(f, s, px, py, facing)
 
     if cur then
         local d = Distance(s.mapID, px, py, cur.st.x, cur.st.y)
-        f.what:SetText(("%s  |cff%s%s|r  |cffa9b0bd%s|r"):format(cur.st.what or L["Stop %d/%d"]:format(cur.st.num, s.n),
+        local icon = GP:NodeIcon(cur.st.kind, cur.st.name)
+        f.what:SetText((icon and ("|T" .. icon .. ":18|t ") or "") .. ("%s  |cff%s%s|r  |cffa9b0bd%s|r"):format(cur.st.what or L["Stop %d/%d"]:format(cur.st.num, s.n),
             T.ACCENT_HEX, FormatDist(d), Which(cur.angle)))
     else
         f.what:SetText("")
@@ -596,7 +597,8 @@ local function UpdateCard(f, s, px, py)
         local d = Distance(s.mapID, px, py, cur.x, cur.y)
         local c = KindColor(cur.kind)
         local hex = ("%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
-        f.name:SetText(("|cff%s%s|r  |cff%s%s · %d s|r"):format(hex, cur.what or L["Stop %d/%d"]:format(cur.num, s.n),
+        local icon = GP:NodeIcon(cur.kind, cur.name)
+        f.name:SetText((icon and ("|T" .. icon .. ":17|t ") or "") .. ("|cff%s%s|r  |cff%s%s · %d s|r"):format(hex, cur.what or L["Stop %d/%d"]:format(cur.num, s.n),
             T.ACCENT_HEX, FormatDist(d), floor(d / Speed() + 0.5)))
     else
         f.name:SetText("")

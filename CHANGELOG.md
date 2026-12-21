@@ -1,5 +1,15 @@
 # Gatherline
 
+## v1.13.0
+
+- **Icons:** the Gathering HUD's card and compass show each stop's node with the same icon as on
+  GatherMate2's maps.
+- **GatherMate2's filter:** on New route, *Select all* leaves out nodes you switched off in
+  GatherMate2's filter, and the list marks them *off in GatherMate2*. A click still picks one.
+- **New nodes keep the lines:** when GatherMate2 or GatherLite finds a node that joins a route, the
+  route's other legs keep their lines along the ground; only the new legs are walked again, a moment
+  later. Chat says which node joined which route.
+
 ## v1.12.4
 
 - **Gamepad mode:** making a route no longer brings up the "action only available to the Blizzard UI"

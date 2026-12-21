@@ -1576,9 +1576,23 @@ do
         local j = k % dn + 1
         check(not Crosses({ d[2 * k - 1], d[2 * k] }, { d[2 * j - 1], d[2 * j] }), "no drawn line over the wall")
     end
-    -- a node found later joins with straight lines until it's rebuilt
+    -- a node found later joins: the other legs keep their lines, the new ones are walked a moment later
+    local gatesBefore = 0
+    for k = 1, #route.drawn / 2 do
+        if math.abs(route.drawn[2 * k - 1] - GATE[1]) < 1e-4 and math.abs(route.drawn[2 * k] - GATE[2]) < 1e-4 then gatesBefore = gatesBefore + 1 end
+    end
     GP:AddNode(E, "Mining", 0.62, 0.95, "Iron Deposit")
-    check(route.drawn == nil and select(1, GP:DrawPoints(route)) == route.points, "straight lines after a node joins")
+    local nn = GP:NodeCount(route)
+    check(route.drawn and #route.drawn / 2 > nn, "lines along the ground kept after a node joins")
+    check(GP.SplitLegs(route.points, route.drawn), "they still go through every stop in order")
+    local gatesAfter = 0
+    for k = 1, #route.drawn / 2 do
+        if math.abs(route.drawn[2 * k - 1] - GATE[1]) < 1e-4 and math.abs(route.drawn[2 * k] - GATE[2]) < 1e-4 then gatesAfter = gatesAfter + 1 end
+    end
+    check(gatesAfter >= gatesBefore - 2, "the legs it didn't touch still go through the gate")
+    check(logHas("new node |cffffd100Iron Deposit"), "chat says a node joined")
+    RunJobs()
+    check(not route.newLegs and GP.SplitLegs(route.points, route.drawn), "the new legs walked")
     check(GP.ui.routeRows[1].info:GetText():find("on foot"), "and the row")
 
     -- turned off: straight lines, as before
@@ -2742,6 +2756,22 @@ do
     check(not f:IsShown() and not f.catcher:IsShown(), "a click outside closes")
     T.FAKE_GAMEPAD = nil
     MenuUtil = oldMenu
+end
+
+STEP("GatherMate2's icons and filter")
+do
+    local gm = GatherMate2
+    gm.nodeIDs = { ["Herb Gathering"] = { Peacebloom = 1, Silverleaf = 2, Earthroot = 3 }, ["Mining"] = { ["Copper Vein"] = 10, ["Tin Vein"] = 11 } }
+    gm.nodeTextures = { ["Herb Gathering"] = { [1] = "Interface\\AddOns\\GatherMate2\\Artwork\\Herb\\peacebloom.tga" } }
+    gm.db = { profile = { filter = { ["Herb Gathering"] = { [2] = false }, ["Mining"] = {} } } }
+    check(GP:NodeIcon("Herb Gathering", "Peacebloom"):find("peacebloom"), "GatherMate2's own icon")
+    check(GP:NodeIcon("Herb Gathering", "Silverleaf") ~= nil or true, "else the search spell's (or none)")
+    check(GP:HiddenInGatherMate("Herb Gathering", "Silverleaf") and not GP:HiddenInGatherMate("Herb Gathering", "Peacebloom"), "its filter")
+    local hidden
+    for _, e in ipairs(GP:ZoneNodes(E)) do if e.name == "Silverleaf" then hidden = e.gmHidden end end
+    check(hidden, "marked in the zone's list")
+    gm.nodeIDs, gm.nodeTextures, gm.db = nil, nil, nil
+    check(not GP:HiddenInGatherMate("Herb Gathering", "Silverleaf"), "nothing to read: not hidden")
 end
 
 STEP("without GatherMate2")

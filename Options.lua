@@ -568,11 +568,12 @@ local function BuildNew(p, page)
             local on = not self.allOn
             picked[kind] = picked[kind] or {}
             for _, e in ipairs(entries) do
-                if not e.skip then picked[kind][e.name] = on or nil end
+                -- switched off in GatherMate2's filter: not by Select all (a click still picks it)
+                if not e.skip and not (on and e.gmHidden) then picked[kind][e.name] = on or nil end
             end
             GP:RefreshConfig()
         end)
-        T.Tooltip(all, "Select all", "Switch on every node of this kind (click again to switch them all off). Nodes on your skip list stay off.")
+        T.Tooltip(all, "Select all", "Switch on every node of this kind (click again to switch them all off). Nodes on your skip list, and ones switched off in GatherMate2's filter, stay off.")
         h.all = all
         heads[i] = h
         return h
@@ -653,7 +654,8 @@ local function BuildNew(p, page)
             if e.skip then
                 sw.label:SetText(L["|cff8a8070%s (%d) - skipped|r"]:format(e.name, e.count))
             else
-                sw.label:SetText(L["%s |cff8a8070(%d)|r"]:format(e.name, e.count) .. GP:SkillTag(e.name, e.kind))
+                sw.label:SetText(L["%s |cff8a8070(%d)|r"]:format(e.name, e.count) .. GP:SkillTag(e.name, e.kind)
+                    .. (e.gmHidden and (" |cff8a8070- " .. L["off in GatherMate2"] .. "|r") or ""))
             end
             T.ClickableLabel(sw, sw.label)
             sw:SetOn(not e.skip and picked[e.kind] and picked[e.kind][e.name] or false)
@@ -667,7 +669,7 @@ local function BuildNew(p, page)
             local b = heads[i].all
             b.allOn = true
             for _, e in ipairs(b.entries) do
-                if not e.skip and not (picked[b.kind] and picked[b.kind][e.name]) then b.allOn = false end
+                if not e.skip and not e.gmHidden and not (picked[b.kind] and picked[b.kind][e.name]) then b.allOn = false end
             end
             b:SetText(b.allOn and L["Clear all"] or L["Select all"])
         end

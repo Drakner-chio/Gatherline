@@ -4,7 +4,7 @@
 -- it stands over the map waypoint being followed, with its distance, wherever it is on screen.
 -- While you ride a route, Shortest Path Forever owns that waypoint and paints its own pin over the
 -- marker's icon. When the waypoint is the stop you head for (not a bend of the way there),
--- Gatherline puts a small badge above the marker: the node's search icon (Find Herbs, Find Minerals)
+-- Gatherline puts a small badge above the marker: the node's icon (GatherMate2's, else the search spell's)
 -- and what stands there ("Iron Deposit x2"), grey if the smart laps think it's been picked.
 --
 -- Only one marker: the game keeps one waypoint, and only its place on screen is known (there's no
@@ -50,8 +50,7 @@ function GP:WorldMarkerState()
     if not w then return nil end
     local dx, dy = (wx - cur.x) * w, (wy - cur.y) * h
     if sqrt(dx * dx + dy * dy) > self.MARKER_NEAR then return nil end   -- heading for a bend on the way
-    local id = cur.kind and self.TRACK_SPELLS and self.TRACK_SPELLS[cur.kind]
-    local icon = id and self.HudSpellIcon and self.HudSpellIcon(id)
+    local icon = self:NodeIcon(cur.kind, cur.name)
     return icon, cur.what or L["Stop %d/%d"]:format(cur.num, s.n), cur.empty
 end
 
@@ -65,7 +64,6 @@ local function Badge(parent)
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetSize(22, 22)
     f.icon:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
-    if f.icon.SetTexCoord then f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.text:SetPoint("BOTTOM", f.icon, "TOP", 0, 3)
     if f.text.SetShadowOffset then f.text:SetShadowOffset(1, -1) end

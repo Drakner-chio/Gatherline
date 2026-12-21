@@ -401,7 +401,8 @@ function GP:ZoneNodes(mapID)
         for name in pairs(counts) do names[#names + 1] = name end
         table.sort(names)
         for _, name in ipairs(names) do
-            list[#list + 1] = { kind = kind, name = name, count = counts[name], skip = self:IsSkipped(name) }
+            list[#list + 1] = { kind = kind, name = name, count = counts[name], skip = self:IsSkipped(name),
+                gmHidden = self.HiddenInGatherMate and self:HiddenInGatherMate(kind, name) or nil }
         end
     end
     return list
@@ -1115,6 +1116,48 @@ Retrace = function(route)
 end
 GP.TraceLines = TraceLines
 
+-- A node GatherMate2 or GatherLite just found went into a route: say so, once a
+-- minute per route at most (the count of those since)
+function GP:NoteNewNode(route, name)
+    self.newNodeNotes = self.newNodeNotes or {}
+    local note = self.newNodeNotes[route]
+    local now = GetTime and GetTime() or 0
+    if not note or now - note.at > 60 then
+        note = { at = now, count = 0 }
+        self.newNodeNotes[route] = note
+        Print(L["new node |cffffd100%s|r found: it's in |cffffd100%s|r now."]:format(tostring(name), route.name))
+    else
+        note.count = note.count + 1
+    end
+end
+
+-- The legs new nodes put into routes, walked along the ground, when nothing else is being worked out
+function GP:WalkNewLegs()
+    if self.job or not self.Walk then return false end
+    for _, route in ipairs(self.db.routes) do
+        if route.newLegs and route.walked and not route.working and self.Walk.Ready(route.mapID) then
+            local w, h = Yards(route.mapID)
+            local p = route.points
+            local stops, known = {}, {}
+            local legs = GP.SplitLegs(p, route.drawn) or {}
+            for i = 1, self:NodeCount(route) do
+                stops[i] = { p[2 * i - 1] * w, p[2 * i] * h }
+                if legs[i] and #legs[i] > 4 then known[i] = legs[i] end
+            end
+            route.newLegs = nil
+            return self:RunJob(function()
+                route.drawn = TraceLines(route, stops, w, h, known) or route.drawn
+            end, function()
+                if GP.FitLength then GP.FitLength(route) end
+                self:Changed()
+                self:WalkNewLegs()   -- the next one, if any
+            end)
+        end
+        route.newLegs = nil
+    end
+    return false
+end
+
 -- One route is worked out at a time, a little each frame, so a big one
 -- doesn't freeze the game
 local BUDGET_MS = 10
@@ -1445,6 +1488,7 @@ function GP:AddNode(mapID, kind, x, y, name)
                 if O.SegDist(pts[i], pts[i % n + 1], c) <= sight then close = true end
             end
             if not close then
+                local legs = GP.SplitLegs and GP.SplitLegs(p, route.drawn)   -- its lines, leg by leg
                 O.SetWalls(walls)
                 local at = O.BestInsert(pts, tour, c)
                 local spot = c
@@ -1465,14 +1509,34 @@ function GP:AddNode(mapID, kind, x, y, name)
                     table.insert(p, 2 * (at + k - 1) + 1, Round(v[1] / w))
                     table.insert(p, 2 * (at + k - 1) + 2, Round(v[2] / h))
                 end
+                -- the other legs keep their lines along the ground; only the new ones are straight,
+                -- walked again a moment later (WalkNewLegs)
+                if legs then
+                    local drawn = {}
+                    local m = self:NodeCount(route)
+                    for i = 1, m do
+                        drawn[#drawn + 1] = p[2 * i - 1]
+                        drawn[#drawn + 1] = p[2 * i]
+                        local old = (i < at and i) or (i > at + #add and i - #add) or nil
+                        local leg = old and legs[old]
+                        if leg then for k = 3, #leg - 2 do drawn[#drawn + 1] = leg[k] end end
+                    end
+                    route.drawn = drawn
+                    route.newLegs = true
+                else
+                    route.drawn = nil   -- straight lines until it's rebuilt
+                end
                 route.length = self:RouteLength(route)
-                route.drawn = nil   -- straight lines until it's rebuilt
                 if route.nodes then route.nodes = route.nodes + 1 end
                 added = added + 1
+                self:NoteNewNode(route, name)
             end
         end
     end
-    if added > 0 then self:Changed() end
+    if added > 0 then
+        self:Changed()
+        self:WalkNewLegs()
+    end
     return added
 end
 

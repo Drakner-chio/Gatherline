@@ -100,7 +100,7 @@ function GP:StopLabels(route)
             end
         end)
     end
-    local labels = {}
+    local labels, mainAt = {}, {}
     for i, c in pairs(counts) do
         local list = {}
         for name, k in pairs(c) do list[#list + 1] = { name, k } end
@@ -111,8 +111,9 @@ function GP:StopLabels(route)
         end
         if #list > GP.NAV_LABEL_NAMES then parts[#parts + 1] = "+" .. (#list - GP.NAV_LABEL_NAMES) end
         labels[i] = table.concat(parts, ", ")
+        mainAt[i] = list[1][1]   -- the node most of it is, for its icon
     end
-    return labels, members, kindAt
+    return labels, members, kindAt, mainAt
 end
 
 -- A stop's title as the rider picked (db.navLabel)
@@ -391,10 +392,11 @@ function GP:StartNav(route, laps)
         laps = laps, last = laps > 0 and laps * n + 1 or huge,
         began = now, lap = 1, skipped = {},
     }
-    local ok, labels, members, kindAt = pcall(self.StopLabels, self, route)
+    local ok, labels, members, kindAt, mainAt = pcall(self.StopLabels, self, route)
     nav.labels = ok and labels or nil
     nav.members = ok and members or nil
     nav.kindAt = ok and kindAt or nil
+    nav.mainAt = ok and mainAt or nil
     if not Send(1) and not InCombat() then
         nav = nil
         Print(L["Shortest Path Forever won't take the route. Is its Journeys guidance switched on?"])
@@ -461,7 +463,7 @@ function GP:HudStateNow()
     for q = p, min(p + GP.HUD_AHEAD - 1, nav.last) do
         local i = Index(q)
         s.ahead[#s.ahead + 1] = { x = nav.points[2 * i - 1], y = nav.points[2 * i], what = nav.labels and nav.labels[i],
-            kind = nav.kindAt and nav.kindAt[i], num = (q - 1) % nav.n + 1, empty = q ~= p and Empty(q), current = q == p }
+            kind = nav.kindAt and nav.kindAt[i], name = nav.mainAt and nav.mainAt[i], num = (q - 1) % nav.n + 1, empty = q ~= p and Empty(q), current = q == p }
     end
     local first = (lap - 1) * nav.n + 1
     for q = first, first + nav.n - 1 do

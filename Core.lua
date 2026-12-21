@@ -51,12 +51,14 @@ GP.DEFAULTS = {
     nextColor = 1,
     navLaps = 0,           -- laps Start rides a route (0 = until you stop it)
     navReach = 30,         -- yards from a stop at which a ride moves on to the next
-    navAhead = 10,         -- stops handed to Shortest Path at once (its numbered pins)
+    navAhead = 1,          -- stops handed to Shortest Path at once (1: its marker reads only our stop count)
     navRespawn = 5,
+    worldMarker = true,    -- name and icon of the stop ahead on the game's marker in the world (WorldMarker.lua)
     bagWarn = 4,           -- warn while riding when bags are down to this many free slots (0 = never)
     navLearn = true,       -- smart laps use the regrowth times seen in each zone (never longer than navRespawn)
     syncGroup = true,      -- tell your group (Gatherline users) what you gather, and hear theirs        -- minutes a gathered node counts as gone: stops with only such nodes are skipped (0 = never)
     navLabel = "both",     -- what a stop is called: "number" (Wegpunkt 3/42), "nodes" (what's there), "both"
+    skipWater = true,         -- routes leave out nodes in water (on the walking map), you'd have to swim to them
     onlyGatherable = false,   -- New route lists only the nodes your Herbalism / Mining can gather
     walkRoutes = true,     -- work routes out with walks over the ground (Shortest Path's walking maps)
 }
@@ -79,7 +81,7 @@ GP.RANGES = {
     sight = { 0, 200 },
     navLaps = { 0, 99 },
     navReach = { 15, 150 },
-    navAhead = { 2, 25 },
+    navAhead = { 1, 25 },
     navRespawn = { 0, 30 },
     bagWarn = { 0, 20 },
 }
@@ -129,6 +131,12 @@ function GP:LoadSettings()
             end
         end
         db.arrowsReverse = false
+    end
+    -- (before 1.13.0 Shortest Path got 10 stops at a time, and its marker said "Stop 1 of 10" beside
+    -- our own "13/55": one stop at a time now, so only ours shows; once, a setting chosen after stays)
+    if not db.navAheadOne then
+        db.navAheadOne = true
+        db.navAhead = 1
     end
     for _, k in ipairs({ "worldStyle", "minimapStyle" }) do
         local ok = false
@@ -400,7 +408,8 @@ function GP:ZoneNodes(mapID)
         for name in pairs(counts) do names[#names + 1] = name end
         table.sort(names)
         for _, name in ipairs(names) do
-            list[#list + 1] = { kind = kind, name = name, count = counts[name], skip = self:IsSkipped(name) }
+            list[#list + 1] = { kind = kind, name = name, count = counts[name], skip = self:IsSkipped(name),
+                gmHidden = self.HiddenInGatherMate and self:HiddenInGatherMate(kind, name) or nil }
         end
     end
     return list
@@ -419,14 +428,24 @@ function GP:GatherZones()
 end
 
 -- The nodes a route is made from, as { x, y } map positions (none on the skip list)
+-- In water on the walking map (nil: can't tell)
+function GP:NodeInWater(mapID, x, y)
+    return self.Walk and self.Walk.InWater and self.Walk.InWater(mapID, x, y) or false
+end
+
 function GP:CollectNodes(mapID, kinds)
     local pts = {}
     local skip = self.db.skip
+    local dry = self.db.skipWater
+    local wet = 0
     for kind, names in pairs(kinds) do
         self:EachNode(mapID, kind, function(x, y, name)
-            if names[name] and not skip[name] then pts[#pts + 1] = { x, y } end
+            if names[name] and not skip[name] then
+                if dry and self:NodeInWater(mapID, x, y) then wet = wet + 1 else pts[#pts + 1] = { x, y } end
+            end
         end)
     end
+    self.lastWet = wet   -- left out for being in water (Build says so)
     -- the same order every time, whatever order GatherMate2 gives them in
     table.sort(pts, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
     return pts
@@ -692,8 +711,15 @@ end
 
 function GP:TabooNote(route)
     local n = route.taboo or 0
-    if n <= 0 then return "" end
-    return n == 1 and L[" 1 node in a no-go area left out."] or L[" %d nodes in no-go areas left out."]:format(n)
+    local text = ""
+    if n > 0 then
+        text = n == 1 and L[" 1 node in a no-go area left out."] or L[" %d nodes in no-go areas left out."]:format(n)
+    end
+    local w = route.wet or 0
+    if w > 0 then
+        text = text .. (w == 1 and L[" 1 node in water left out."] or L[" %d nodes in water left out."]:format(w))
+    end
+    return text
 end
 
 -- Rebuilds every route on a map, one after another
@@ -1085,6 +1111,7 @@ local function Build(route)
     route.drawn = route.walked and TraceLines(route, stops, w, h) or nil
     route.nodes = #pts
     route.taboo = #raw - #pts   -- left out: in taboo areas
+    route.wet = (GP.lastWet or 0) > 0 and GP.lastWet or nil   -- left out: in water
     if manual and manual.vias and route.drawn then GP.FitLength(route) end
     route.length = GP:RouteLength(route)
     return #pts
@@ -1113,6 +1140,48 @@ Retrace = function(route)
     return route.nodes or n
 end
 GP.TraceLines = TraceLines
+
+-- A node GatherMate2 or GatherLite just found went into a route: say so, once a
+-- minute per route at most (the count of those since)
+function GP:NoteNewNode(route, name)
+    self.newNodeNotes = self.newNodeNotes or {}
+    local note = self.newNodeNotes[route]
+    local now = GetTime and GetTime() or 0
+    if not note or now - note.at > 60 then
+        note = { at = now, count = 0 }
+        self.newNodeNotes[route] = note
+        Print(L["new node |cffffd100%s|r found: it's in |cffffd100%s|r now."]:format(tostring(name), route.name))
+    else
+        note.count = note.count + 1
+    end
+end
+
+-- The legs new nodes put into routes, walked along the ground, when nothing else is being worked out
+function GP:WalkNewLegs()
+    if self.job or not self.Walk then return false end
+    for _, route in ipairs(self.db.routes) do
+        if route.newLegs and route.walked and not route.working and self.Walk.Ready(route.mapID) then
+            local w, h = Yards(route.mapID)
+            local p = route.points
+            local stops, known = {}, {}
+            local legs = GP.SplitLegs(p, route.drawn) or {}
+            for i = 1, self:NodeCount(route) do
+                stops[i] = { p[2 * i - 1] * w, p[2 * i] * h }
+                if legs[i] and #legs[i] > 4 then known[i] = legs[i] end
+            end
+            route.newLegs = nil
+            return self:RunJob(function()
+                route.drawn = TraceLines(route, stops, w, h, known) or route.drawn
+            end, function()
+                if GP.FitLength then GP.FitLength(route) end
+                self:Changed()
+                self:WalkNewLegs()   -- the next one, if any
+            end)
+        end
+        route.newLegs = nil
+    end
+    return false
+end
 
 -- One route is worked out at a time, a little each frame, so a big one
 -- doesn't freeze the game
@@ -1424,6 +1493,7 @@ end
 -- or its "route passes within" distance of the line) is left alone.
 function GP:AddNode(mapID, kind, x, y, name)
     if not self.db.autoAdd or self:IsSkipped(name) then return 0 end
+    if self.db.skipWater and self:NodeInWater(mapID, x, y) then return 0 end
     local w, h = Yards(mapID)
     if InsideAny(mapID, x * w, y * h) then return 0 end   -- in a taboo area
     local walls = WallsFor(mapID, { floor(x * w) - 300, floor(y * h) - 300, floor(x * w) + 300, floor(y * h) + 300 })
@@ -1444,6 +1514,7 @@ function GP:AddNode(mapID, kind, x, y, name)
                 if O.SegDist(pts[i], pts[i % n + 1], c) <= sight then close = true end
             end
             if not close then
+                local legs = GP.SplitLegs and GP.SplitLegs(p, route.drawn)   -- its lines, leg by leg
                 O.SetWalls(walls)
                 local at = O.BestInsert(pts, tour, c)
                 local spot = c
@@ -1464,14 +1535,34 @@ function GP:AddNode(mapID, kind, x, y, name)
                     table.insert(p, 2 * (at + k - 1) + 1, Round(v[1] / w))
                     table.insert(p, 2 * (at + k - 1) + 2, Round(v[2] / h))
                 end
+                -- the other legs keep their lines along the ground; only the new ones are straight,
+                -- walked again a moment later (WalkNewLegs)
+                if legs then
+                    local drawn = {}
+                    local m = self:NodeCount(route)
+                    for i = 1, m do
+                        drawn[#drawn + 1] = p[2 * i - 1]
+                        drawn[#drawn + 1] = p[2 * i]
+                        local old = (i < at and i) or (i > at + #add and i - #add) or nil
+                        local leg = old and legs[old]
+                        if leg then for k = 3, #leg - 2 do drawn[#drawn + 1] = leg[k] end end
+                    end
+                    route.drawn = drawn
+                    route.newLegs = true
+                else
+                    route.drawn = nil   -- straight lines until it's rebuilt
+                end
                 route.length = self:RouteLength(route)
-                route.drawn = nil   -- straight lines until it's rebuilt
                 if route.nodes then route.nodes = route.nodes + 1 end
                 added = added + 1
+                self:NoteNewNode(route, name)
             end
         end
     end
-    if added > 0 then self:Changed() end
+    if added > 0 then
+        self:Changed()
+        self:WalkNewLegs()
+    end
     return added
 end
 
@@ -2464,6 +2555,10 @@ SlashCmdList.GATHERLINE = function(msg)
         GP:OpenConfig()
     elseif cmd == "new" then
         GP:OpenConfig("new")
+    elseif cmd == "marker" then
+        GP.db.worldMarker = not GP.db.worldMarker
+        Print(GP.db.worldMarker and L["the stop ahead is marked in the world."] or L["the stop ahead is no longer marked in the world."])
+        if GP.UpdateWorldMarker then GP:UpdateWorldMarker() end
     elseif cmd == "news" or cmd == "neu" then
         GP:ShowNews()
     elseif cmd == "skipped" or cmd == "skip" then

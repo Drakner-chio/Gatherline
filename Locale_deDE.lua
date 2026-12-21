@@ -70,7 +70,9 @@ ns.TRANSLATIONS.deDE = {
     ["(made from what you pick)"] = "(ergibt sich aus der Auswahl)",
     ["Select all"] = "Alle wählen",
     ["Clear all"] = "Keine",
-    ["Switch on every node of this kind (click again to switch them all off). Nodes on your skip list stay off."] = "Alle Vorkommen dieser Art einschalten (nochmal klicken schaltet alle aus). Vorkommen auf deiner Ausnahmeliste bleiben aus.",
+    ["Switch on every node of this kind (click again to switch them all off). Nodes on your skip list, and ones switched off in GatherMate2's filter, stay off."] = "Alle Vorkommen dieser Art einschalten (nochmal klicken schaltet alle aus). Vorkommen auf deiner Ausnahmeliste und solche, die im Filter von GatherMate2 aus sind, bleiben aus.",
+    ["off in GatherMate2"] = "in GatherMate2 aus",
+    ["new node |cffffd100%s|r found: it's in |cffffd100%s|r now."] = "neues Vorkommen |cffffd100%s|r gefunden: es ist jetzt in |cffffd100%s|r.",
     ["Click to put this node in the route. Right-click to skip it everywhere (for poor or wilted nodes): Select all, new nodes and rebuilt routes leave it out."] = "Klicken, um dieses Vorkommen in die Route zu nehmen. Rechtsklick lässt es überall aus (für schwache oder welke Vorkommen): Alle wählen, neue Vorkommen und neu berechnete Routen lassen es weg.",
     ["%s |cff8a8070(%d)|r"] = "%s |cff8a8070(%d)|r",
     ["|cff8a8070%s (%d) - skipped|r"] = "|cff8a8070%s (%d) - ausgelassen|r",
@@ -94,7 +96,7 @@ ns.TRANSLATIONS.deDE = {
     ["Next stop when this close"] = "Nächster Wegpunkt ab",
     ["How close you need to get to a stop before the arrow moves on to the next one. Shortest Path Forever on its own moves on at 15 yards; more than that and Gatherline moves you on sooner, so you don't have to ride right up to it. Riding past a stop toward a later one moves on too."] = "Wie nah du an einen Wegpunkt musst, bevor der Pfeil zum nächsten springt. Shortest Path Forever allein schaltet bei 15 Metern weiter; mehr als das, und Gatherline schaltet früher weiter, damit du nicht ganz heranreiten musst. Wer an einem Wegpunkt vorbei zu einem späteren reitet, schaltet auch weiter.",
     ["Stops shown ahead"] = "Wegpunkte im Voraus",
-    ["How many stops Shortest Path Forever gets at a time: its numbered pins on the map, and the \"Stop 2 of 10\" in its tracker counts these. More are handed over as you go."] = "Wie viele Wegpunkte Shortest Path Forever auf einmal bekommt: seine nummerierten Pins auf der Karte, und das „Stop 2 of 10“ in seinem Tracker zählt diese. Unterwegs kommen weitere dazu.",
+    ["How many stops Shortest Path Forever gets at a time. 1 (the default): its marker and tracker read only Gatherline's count, like \"13/55: Iron Deposit\". More: its numbered pins on the map show the next ones, but it adds a count of its own (\"Stop 1 of 10\"). More are handed over as you go."] = "Wie viele Wegpunkte Shortest Path Forever auf einmal bekommt. 1 (Standard): Marker und Tracker zeigen nur Gatherlines Zählung, z. B. „13/55: Eisenvorkommen“. Mehr: Die nummerierten Pins auf der Karte zeigen die nächsten, aber es kommt eine eigene Zählung dazu („Halt 1 von 10“). Weitere werden unterwegs nachgereicht.",
     ["Laps"] = "Runden",
     ["How many laps Start rides before it stops by itself."] = "Wie viele Runden Start reitet, bevor es von selbst aufhört.",
     ["Until I stop"] = "Bis ich aufhöre",
@@ -602,5 +604,14 @@ ns.TRANSLATIONS.deDE = {
     ["|cffffd100%s|r is marked for Foreverline. The Foreverline app puts it on %s when you log out or /reload."] = "|cffffd100%s|r ist für Foreverline markiert. Die Foreverline-App stellt sie beim Ausloggen oder /reload auf %s.",
     ["Share on Foreverline (goes up once the Foreverline app is out)"] = "Auf Foreverline teilen (geht hoch, sobald die Foreverline-App da ist)",
     ["|cffffd100%s|r is marked for Foreverline. It goes up once the Foreverline app is out."] = "|cffffd100%s|r ist für Foreverline markiert. Sie geht hoch, sobald die Foreverline-App da ist.",
+    -- Marker in der Welt (Prototyp)
+    ["the stop ahead is marked in the world."] = "der nächste Halt wird in der Spielwelt markiert.",
+    ["the stop ahead is no longer marked in the world."] = "der nächste Halt wird nicht mehr in der Spielwelt markiert.",
+    -- Wasser
+    ["(in water)"] = "(im Wasser)",
+    ["Leave out nodes in water"] = "Vorkommen im Wasser auslassen",
+    ["Nodes that lie in water on Shortest Path Forever's walking map (you'd have to swim to them) stay out of the route, so it keeps to land. Off: they go in, and their stops say (in water). Applies when a route is made or rebuilt."] = "Vorkommen, die laut Laufkarte von Shortest Path Forever im Wasser liegen (man müsste hinschwimmen), bleiben aus der Route, damit sie an Land bleibt. Aus: Sie kommen rein, und ihre Halte zeigen (im Wasser). Gilt beim Erstellen und Neu erstellen.",
+    [" 1 node in water left out."] = " 1 Vorkommen im Wasser ausgelassen.",
+    [" %d nodes in water left out."] = " %d Vorkommen im Wasser ausgelassen.",
 }
 ns.UseTranslations()

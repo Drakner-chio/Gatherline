@@ -8,7 +8,9 @@
 --
 -- The loop is a sequence of positions p = 1, 2, 3 ... The route's stop at p is
 -- counted from the stop you join at, in the direction the arrows point; p goes
--- on past the end of a lap into the next one. Shortest Path gets NAV_AHEAD
+-- on past the end of a lap into the next one (by default one at a time: then
+-- Shortest Path's marker reads our own "13/55: ..." and no count of its own; on
+-- arrival the next is sent at once). Shortest Path gets NAV_AHEAD
 -- positions from the one you're heading for; when you head for the last of
 -- them, they're sent again from there with the next ones behind. Riding past
 -- a stop (close to a later one) skips the ones before it, so you aren't sent
@@ -100,7 +102,7 @@ function GP:StopLabels(route)
             end
         end)
     end
-    local labels = {}
+    local labels, mainAt = {}, {}
     for i, c in pairs(counts) do
         local list = {}
         for name, k in pairs(c) do list[#list + 1] = { name, k } end
@@ -111,8 +113,9 @@ function GP:StopLabels(route)
         end
         if #list > GP.NAV_LABEL_NAMES then parts[#parts + 1] = "+" .. (#list - GP.NAV_LABEL_NAMES) end
         labels[i] = table.concat(parts, ", ")
+        mainAt[i] = list[1][1]   -- the node most of it is, for its icon
     end
-    return labels, members, kindAt
+    return labels, members, kindAt, mainAt
 end
 
 -- A stop's title as the rider picked (db.navLabel)
@@ -165,7 +168,7 @@ GP.NavStopEmpty = function(p) return nav ~= nil and Empty(p) end
 local function Send(p)
     local api = API()
     if not api then return false end
-    local ahead = max(2, GP.NAV_AHEAD or GP.db.navAhead or 10)
+    local ahead = max(1, GP.NAV_AHEAD or GP.db.navAhead or 1)
     local stops, chunk, skipped = {}, {}, {}
     local q, stop = p, min(nav.last, p + nav.n + ahead)
     while #chunk < ahead and q <= stop do
@@ -319,7 +322,7 @@ local function Tick()
             if skip >= nav.last then Finish() if api.CurrentStop(OWNER) then api.Cancel(OWNER) end return end
             NoteLap(skip + 1)
             Send(skip + 1)
-        elseif i >= nav.count and p < nav.last then
+        elseif i >= nav.count and nav.count > 1 and p < nav.last then
             Send(p)   -- heading for the last one it has: send it again with the next ones behind it
         end
         return
@@ -391,10 +394,21 @@ function GP:StartNav(route, laps)
         laps = laps, last = laps > 0 and laps * n + 1 or huge,
         began = now, lap = 1, skipped = {},
     }
-    local ok, labels, members, kindAt = pcall(self.StopLabels, self, route)
+    local ok, labels, members, kindAt, mainAt = pcall(self.StopLabels, self, route)
     nav.labels = ok and labels or nil
     nav.members = ok and members or nil
     nav.kindAt = ok and kindAt or nil
+    nav.mainAt = ok and mainAt or nil
+    -- stops in water (on the walking map): their name says so, everywhere it shows
+    if nav.labels then
+        for i = 1, nav.n do
+            if GP:NodeInWater(route.mapID, nav.points[2 * i - 1], nav.points[2 * i]) then
+                nav.labels[i] = (nav.labels[i] and (nav.labels[i] .. " ") or "") .. L["(in water)"]
+                nav.water = nav.water or {}
+                nav.water[i] = true
+            end
+        end
+    end
     if not Send(1) and not InCombat() then
         nav = nil
         Print(L["Shortest Path Forever won't take the route. Is its Journeys guidance switched on?"])
@@ -461,7 +475,7 @@ function GP:HudStateNow()
     for q = p, min(p + GP.HUD_AHEAD - 1, nav.last) do
         local i = Index(q)
         s.ahead[#s.ahead + 1] = { x = nav.points[2 * i - 1], y = nav.points[2 * i], what = nav.labels and nav.labels[i],
-            kind = nav.kindAt and nav.kindAt[i], num = (q - 1) % nav.n + 1, empty = q ~= p and Empty(q), current = q == p }
+            kind = nav.kindAt and nav.kindAt[i], name = nav.mainAt and nav.mainAt[i], num = (q - 1) % nav.n + 1, empty = q ~= p and Empty(q), current = q == p }
     end
     local first = (lap - 1) * nav.n + 1
     for q = first, first + nav.n - 1 do

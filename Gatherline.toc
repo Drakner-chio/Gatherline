@@ -27,6 +27,7 @@ Loot_Data.lua
 Skills.lua
 Tours.lua
 Hud.lua
+WorldMarker.lua
 Hazards_Data.lua
 NoGo.lua
 Pin.xml

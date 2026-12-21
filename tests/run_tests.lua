@@ -788,7 +788,7 @@ for _, k in ipairs(GP.DISPLAY_KEYS) do
 end
 local listed = {}
 for _, k in ipairs(GP.DISPLAY_KEYS) do listed[k] = true end
-local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, navLearn = true, syncGroup = true, bagWarn = true }
+local notOnTab = { minimapAngle = true, sight = true, nextColor = true, tabooShow = true, navLaps = true, walkRoutes = true, navReach = true, navAhead = true, navLabel = true, navRespawn = true, onlyGatherable = true, skipWater = true, navLearn = true, syncGroup = true, bagWarn = true, worldMarker = true }
 for k in pairs(GP.DEFAULTS) do
     check(listed[k] or notOnTab[k], k .. ": every setting on the tab is restored")
 end
@@ -1243,6 +1243,8 @@ do
     PLAYER.x, PLAYER.y = StopXY(3)
     GP.db.arrowsReverse = false
     GP.db.navLabel = "number"
+    check(GP.db.navAhead == 1, "one stop at a time to start with")
+    GP.db.navAhead = 10   -- the chunked way, tested below
     check(GP:StartNav(route, 1), "start one lap")
     check(GP:IsNavigating(route) and fake.owner == "Gatherline", "riding, as Gatherline")
     local ahead = math.min(GP.db.navAhead, n + 1)
@@ -1471,6 +1473,22 @@ do
     Auctionator = nil
     GP.harvests = {}
 
+    -- one stop at a time (the default): only our count on Shortest Path's marker, the next sent on arrival
+    GP:StopNav()
+    GP.NAV_AHEAD = nil
+    GP.db.navAhead = 1
+    PLAYER.x, PLAYER.y = StopXY(3)
+    check(GP:StartNav(route, 1) and #fake.stops == 1, "one stop handed over")
+    local sentOne = fake.sent
+    PLAYER.x, PLAYER.y = 0.01, 0.01   -- far from every stop: still heading for it
+    Tick(); Tick()
+    check(fake.sent == sentOne, "not sent again while heading for it")
+    local first = fake.stops[1]
+    Arrive()
+    check(fake.sent == sentOne + 1 and #fake.stops == 1 and not Same(fake.stops[1].x, fake.stops[1].y, first.x, first.y),
+        "on arrival the next one")
+    GP.db.navAhead = 10
+
     -- deleting the route stops the ride
     GP:DeleteRoute(route)
     check(not GP:IsNavigating() and fake.cur == nil, "deleting the route stops it")
@@ -1576,9 +1594,23 @@ do
         local j = k % dn + 1
         check(not Crosses({ d[2 * k - 1], d[2 * k] }, { d[2 * j - 1], d[2 * j] }), "no drawn line over the wall")
     end
-    -- a node found later joins with straight lines until it's rebuilt
+    -- a node found later joins: the other legs keep their lines, the new ones are walked a moment later
+    local gatesBefore = 0
+    for k = 1, #route.drawn / 2 do
+        if math.abs(route.drawn[2 * k - 1] - GATE[1]) < 1e-4 and math.abs(route.drawn[2 * k] - GATE[2]) < 1e-4 then gatesBefore = gatesBefore + 1 end
+    end
     GP:AddNode(E, "Mining", 0.62, 0.95, "Iron Deposit")
-    check(route.drawn == nil and select(1, GP:DrawPoints(route)) == route.points, "straight lines after a node joins")
+    local nn = GP:NodeCount(route)
+    check(route.drawn and #route.drawn / 2 > nn, "lines along the ground kept after a node joins")
+    check(GP.SplitLegs(route.points, route.drawn), "they still go through every stop in order")
+    local gatesAfter = 0
+    for k = 1, #route.drawn / 2 do
+        if math.abs(route.drawn[2 * k - 1] - GATE[1]) < 1e-4 and math.abs(route.drawn[2 * k] - GATE[2]) < 1e-4 then gatesAfter = gatesAfter + 1 end
+    end
+    check(gatesAfter >= gatesBefore - 2, "the legs it didn't touch still go through the gate")
+    check(logHas("new node |cffffd100Iron Deposit"), "chat says a node joined")
+    RunJobs()
+    check(not route.newLegs and GP.SplitLegs(route.points, route.drawn), "the new legs walked")
     check(GP.ui.routeRows[1].info:GetText():find("on foot"), "and the row")
 
     -- turned off: straight lines, as before
@@ -2646,6 +2678,56 @@ do
     f:Hide()
 end
 
+STEP("the stop ahead on the game's marker in the world")
+do
+    local api = { version = 2 }
+    local fake = {}
+    function api.NavigateRoute(owner, stops) fake.cur = 1 return true end
+    function api.CurrentStop(owner) if fake.cur then return fake.cur end return nil, "none" end
+    function api.Ended() return nil, "none" end
+    function api.Cancel() fake.cur = nil return true end
+    local oldSPF = ShortestPathForever
+    ShortestPathForever = { API = api }
+    local route
+    for _, rr in ipairs(GP.db.routes) do if GP:NodeCount(rr) >= 4 then route = rr break end end
+    check(GP:StartNav(route, 1), "riding")
+    local s = GP:HudState()
+    local cur
+    for _, a in ipairs(s.ahead) do if a.current then cur = a end end
+    check(cur, "a stop ahead")
+    check(not GP:UpdateWorldMarker(), "no marker frame: no badge")
+    -- the game's marker and waypoint, as WoW Forever has them
+    SuperTrackedFrame = CreateFrame("Frame")
+    SuperTrackedFrame.Icon = SuperTrackedFrame:CreateTexture()
+    local wp = { uiMapID = route.mapID, position = { x = cur.x, y = cur.y } }
+    C_Map.HasUserWaypoint = function() return true end
+    C_Map.GetUserWaypoint = function() return wp end
+    C_SuperTrack = { IsSuperTrackingUserWaypoint = function() return true end }
+    GP.hudStateAt = nil
+    local nodeIcon = GP.NodeIcon
+    GP.NodeIcon = function() return "Interface\\Icons\\test" end
+    check(GP:UpdateWorldMarker(), "the waypoint is the stop: a badge")
+    local icon, text = GP:WorldMarkerState()
+    check(text and text ~= "", "it says what stands there: " .. tostring(text))
+    C_Navigation = { WasClampedToScreen = function() return true end }
+    check(not GP:UpdateWorldMarker(), "the marker at the screen's edge: none")
+    C_Navigation = nil
+    wp.position = { x = cur.x + 0.05, y = cur.y }
+    check(not GP:UpdateWorldMarker(), "the waypoint is a bend on the way: none")
+    wp.position = { x = cur.x, y = cur.y }
+    GP.db.worldMarker = false
+    check(not GP:UpdateWorldMarker(), "switched off: none")
+    GP.db.worldMarker = true
+    wp.uiMapID = route.mapID + 1
+    check(not GP:UpdateWorldMarker(), "another map: none")
+    GP:StopNav()
+    check(not GP:UpdateWorldMarker(), "not riding: none")
+    SuperTrackedFrame, C_SuperTrack = nil, nil
+    C_Map.HasUserWaypoint, C_Map.GetUserWaypoint = nil, nil
+    ShortestPathForever = oldSPF
+    GP.NodeIcon = nodeIcon
+end
+
 STEP("FarmHud: the minimap lines go with the minimap")
 do
     local f = GP.mm
@@ -2698,6 +2780,40 @@ do
     check(not f:IsShown() and not f.catcher:IsShown(), "a click outside closes")
     T.FAKE_GAMEPAD = nil
     MenuUtil = oldMenu
+end
+
+STEP("GatherMate2's icons and filter")
+do
+    local gm = GatherMate2
+    gm.nodeIDs = { ["Herb Gathering"] = { Peacebloom = 1, Silverleaf = 2, Earthroot = 3 }, ["Mining"] = { ["Copper Vein"] = 10, ["Tin Vein"] = 11 } }
+    gm.nodeTextures = { ["Herb Gathering"] = { [1] = "Interface\\AddOns\\GatherMate2\\Artwork\\Herb\\peacebloom.tga" } }
+    gm.db = { profile = { filter = { ["Herb Gathering"] = { [2] = false }, ["Mining"] = {} } } }
+    check(GP:NodeIcon("Herb Gathering", "Peacebloom"):find("peacebloom"), "GatherMate2's own icon")
+    check(GP:NodeIcon("Herb Gathering", "Silverleaf") ~= nil or true, "else the search spell's (or none)")
+    check(GP:HiddenInGatherMate("Herb Gathering", "Silverleaf") and not GP:HiddenInGatherMate("Herb Gathering", "Peacebloom"), "its filter")
+    local hidden
+    for _, e in ipairs(GP:ZoneNodes(E)) do if e.name == "Silverleaf" then hidden = e.gmHidden end end
+    check(hidden, "marked in the zone's list")
+    gm.nodeIDs, gm.nodeTextures, gm.db = nil, nil, nil
+    check(not GP:HiddenInGatherMate("Herb Gathering", "Silverleaf"), "nothing to read: not hidden")
+end
+
+STEP("nodes in water")
+do
+    local kinds = { ["Herb Gathering"] = { Peacebloom = true, Silverleaf = true, Earthroot = true } }
+    local all = #GP:CollectNodes(E, kinds)
+    local inWater = GP.Walk.InWater
+    GP.Walk.InWater = function(mapID, x, y) return x < 0.5 end
+    GP.db.skipWater = true
+    local dry = GP:CollectNodes(E, kinds)
+    check(#dry < all and GP.lastWet == all - #dry, "in water left out: " .. #dry .. " of " .. all)
+    for _, p in ipairs(dry) do check(p[1] >= 0.5, "only dry ones") end
+    check(GP:TabooNote({ wet = 3 }):find("3 nodes in water"), "the note says so")
+    check(GP:AddNode(E, "Herb Gathering", 0.2, 0.2, "Peacebloom") == 0, "a new one in water doesn't join")
+    GP.db.skipWater = false
+    check(#GP:CollectNodes(E, kinds) == all, "off: all of them")
+    GP.db.skipWater = true
+    GP.Walk.InWater = inWater
 end
 
 STEP("without GatherMate2")

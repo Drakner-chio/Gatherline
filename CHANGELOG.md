@@ -1,5 +1,23 @@
 # Gatherline
 
+## v1.13.0
+
+- **Nodes in water:** a new switch on New route, *Leave out nodes in water* (on to start with), keeps
+  nodes you'd have to swim to out of the route, so it stays on land (in Azshara's bay, say). The
+  route's note says how many were left out. With it off they go in, and their stops say *(in water)*
+  on the HUD and the arrow.
+- **One count on the arrow:** Shortest Path Forever now gets one stop at a time, so its marker and
+  tracker read only Gatherline's own count ("13/55: Truesilver Deposit") instead of adding
+  "Stop 1 of 10" in front. *Guidance → Stops shown ahead* still lets you hand it more (for its numbered
+  pins on the map).
+- **Icons:** the Gathering HUD's card and compass show each stop's node with the same icon as on
+  GatherMate2's maps.
+- **GatherMate2's filter:** on New route, *Select all* leaves out nodes you switched off in
+  GatherMate2's filter, and the list marks them *off in GatherMate2*. A click still picks one.
+- **New nodes keep the lines:** when GatherMate2 or GatherLite finds a node that joins a route, the
+  route's other legs keep their lines along the ground; only the new legs are walked again, a moment
+  later. Chat says which node joined which route.
+
 ## v1.12.4
 
 - **Gamepad mode:** making a route no longer brings up the "action only available to the Blizzard UI"

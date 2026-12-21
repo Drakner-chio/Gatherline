@@ -500,6 +500,19 @@ local function BuildNew(p, page)
     AddRefresher(function() only:SetOn(GP.db.onlyGatherable) end)
     refs.onlySwitch = only
 
+    local dry = T.LabeledSwitch(p, "Leave out nodes in water", COL2, y - 122)
+    dry:SetScript("OnClick", function(self)
+        GP.db.skipWater = not self:IsOn()
+        GP:RefreshConfig()
+    end)
+    T.Tooltip(dry, "Leave out nodes in water",
+        "Nodes that lie in water on Shortest Path Forever's walking map (you'd have to swim to them) stay out of the route, so it keeps to land. Off: they go in, and their stops say (in water). Applies when a route is made or rebuilt.")
+    AddRefresher(function()
+        dry:SetOn(GP.db.skipWater)
+        dry:SetDisabled(not (GP.Walk and GP.Walk.Ready(newZone or GP:PlayerMap() or 0)))
+    end)
+    refs.drySwitch = dry
+
     local make = FlatButton(p, "Make route", 130, 26)
     make:SetPoint("TOPRIGHT", 0, y - 40)
     refs.makeButton = make
@@ -568,11 +581,12 @@ local function BuildNew(p, page)
             local on = not self.allOn
             picked[kind] = picked[kind] or {}
             for _, e in ipairs(entries) do
-                if not e.skip then picked[kind][e.name] = on or nil end
+                -- switched off in GatherMate2's filter: not by Select all (a click still picks it)
+                if not e.skip and not (on and e.gmHidden) then picked[kind][e.name] = on or nil end
             end
             GP:RefreshConfig()
         end)
-        T.Tooltip(all, "Select all", "Switch on every node of this kind (click again to switch them all off). Nodes on your skip list stay off.")
+        T.Tooltip(all, "Select all", "Switch on every node of this kind (click again to switch them all off). Nodes on your skip list, and ones switched off in GatherMate2's filter, stay off.")
         h.all = all
         heads[i] = h
         return h
@@ -653,7 +667,8 @@ local function BuildNew(p, page)
             if e.skip then
                 sw.label:SetText(L["|cff8a8070%s (%d) - skipped|r"]:format(e.name, e.count))
             else
-                sw.label:SetText(L["%s |cff8a8070(%d)|r"]:format(e.name, e.count) .. GP:SkillTag(e.name, e.kind))
+                sw.label:SetText(L["%s |cff8a8070(%d)|r"]:format(e.name, e.count) .. GP:SkillTag(e.name, e.kind)
+                    .. (e.gmHidden and (" |cff8a8070- " .. L["off in GatherMate2"] .. "|r") or ""))
             end
             T.ClickableLabel(sw, sw.label)
             sw:SetOn(not e.skip and picked[e.kind] and picked[e.kind][e.name] or false)
@@ -667,7 +682,7 @@ local function BuildNew(p, page)
             local b = heads[i].all
             b.allOn = true
             for _, e in ipairs(b.entries) do
-                if not e.skip and not (picked[b.kind] and picked[b.kind][e.name]) then b.allOn = false end
+                if not e.skip and not e.gmHidden and not (picked[b.kind] and picked[b.kind][e.name]) then b.allOn = false end
             end
             b:SetText(b.allOn and L["Clear all"] or L["Select all"])
         end
@@ -1472,7 +1487,7 @@ local function BuildRiding(p)
         function(v) GP.db.navAhead = v end,
         GP.RANGES.navAhead[1], GP.RANGES.navAhead[2], "", 1)
     T.Tooltip(refs.navAhead, "Stops shown ahead",
-        "How many stops Shortest Path Forever gets at a time: its numbered pins on the map, and the \"Stop 2 of 10\" in its tracker counts these. More are handed over as you go.")
+        "How many stops Shortest Path Forever gets at a time. 1 (the default): its marker and tracker read only Gatherline's count, like \"13/55: Iron Deposit\". More: its numbered pins on the map show the next ones, but it adds a count of its own (\"Stop 1 of 10\"). More are handed over as you go.")
     AddRefresher(refs.navAhead.Refresh)
     refs.navLaps = T.Slider(card, "Laps", 12, -74, 244,
         function() return GP.db.navLaps end,

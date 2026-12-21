@@ -295,6 +295,148 @@ end
 
 -- Dropdown: shows the current choice; click for a menu of the choices (or step
 -- to the next one where the game has no menus). labels[key] is the text shown.
+-- Gamepad mode: Blizzard's own dropdown menu, opened from an addon window, blocks the game's
+-- controller code until /reload ("action only available to the Blizzard UI"). While gamepad mode
+-- is on, dropdowns open this list of our own instead: click to pick, scroll with the wheel or the
+-- bar, click outside or press Escape to close. Mouse and keyboard keep Blizzard's menu.
+function T.GamePadMode()
+    if T.FAKE_GAMEPAD ~= nil then return T.FAKE_GAMEPAD end
+    if C_GamePad and C_GamePad.IsEnabled then
+        local ok, on = pcall(C_GamePad.IsEnabled)
+        if ok and on then return true end
+    end
+    return GetCVar and GetCVar("GamePadEnable") == "1" or false
+end
+
+local LIST_ROW, LIST_MAX = 20, 14
+local floor, max, min = math.floor, math.max, math.min
+local list
+local function ListMenu()
+    if list then return list end
+    -- everything outside the list: a click there closes it
+    local catcher = CreateFrame("Button", nil, UIParent)
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:RegisterForClicks("AnyUp")
+    catcher:Hide()
+    local f = CreateFrame("Frame", "GatherlineListMenu", UIParent)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetFrameLevel(catcher:GetFrameLevel() + 10)
+    f:EnableMouse(true)
+    f:EnableMouseWheel(true)
+    f:Hide()
+    Fill(f, C.win)
+    Border(f, C.edge)
+    table.insert(UISpecialFrames, "GatherlineListMenu")   -- Escape closes it
+    f.catcher = catcher
+    catcher:SetScript("OnClick", function() f:Hide() end)
+    f:SetScript("OnHide", function() catcher:Hide() end)
+    f.title = Text(f, "", "GameFontNormalSmall", C.muted)
+    f.title:SetPoint("TOPLEFT", 10, -6)
+    f.rows = {}
+    f.offset = 0
+    -- the bar: a track with a thumb you can drag or click along
+    f.bar = CreateFrame("Button", nil, f)
+    f.bar:SetWidth(8)
+    Fill(f.bar, C.line)
+    f.thumb = f.bar:CreateTexture(nil, "ARTWORK")
+    f.thumb:SetColorTexture(unpack(C.knobOff))
+    f.thumb:SetWidth(8)
+    local function Scroll(to)
+        local most = max(0, #f.items - f.shown)
+        f.offset = max(0, min(most, floor(to + 0.5)))
+        f:Paint()
+    end
+    f.Scroll = Scroll
+    f:SetScript("OnMouseWheel", function(_, delta) Scroll(f.offset - delta * 3) end)
+    local function FromCursor()
+        local _, cy = GetCursorPosition()
+        local scale = f.bar:GetEffectiveScale()
+        local top, h = f.bar:GetTop(), f.bar:GetHeight()
+        if not (top and h and h > 0) then return end
+        local frac = (top - cy / scale) / h
+        Scroll(frac * #f.items - f.shown / 2)
+    end
+    f.bar:SetScript("OnMouseDown", function(self)
+        FromCursor()
+        self:SetScript("OnUpdate", FromCursor)
+    end)
+    f.bar:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+    function f:Paint()
+        for i, row in ipairs(self.rows) do
+            local item = self.items[self.offset + i]
+            if item and i <= self.shown then
+                row.item = item
+                row.text:SetText(item.label)
+                row.check:SetShown(item.on)
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        local scrolls = #self.items > self.shown
+        self.bar:SetShown(scrolls)
+        if scrolls then
+            local h = self.bar:GetHeight() or 0
+            local size = max(16, h * self.shown / #self.items)
+            self.thumb:SetHeight(size)
+            self.thumb:ClearAllPoints()
+            local room = h - size
+            self.thumb:SetPoint("TOP", self.bar, "TOP", 0, -room * self.offset / max(1, #self.items - self.shown))
+        end
+    end
+    list = f
+    return f
+end
+
+-- Opens the list under owner. items = { { label, on, pick = function } }
+function T.OpenList(owner, items, title)
+    local f = ListMenu()
+    f.items = items
+    f.shown = min(#items, LIST_MAX)
+    local top = title and 22 or 4
+    local width = max(owner:GetWidth() or 180, 180)
+    f:SetSize(width, top + f.shown * LIST_ROW + 4)
+    f.title:SetText(title or "")
+    f.title:SetShown(title ~= nil)
+    for i = #f.rows + 1, LIST_MAX do
+        local row = CreateFrame("Button", nil, f)
+        row:SetHeight(LIST_ROW)
+        row.hi = Fill(row, C.cardHi, "HIGHLIGHT")
+        row.check = row:CreateTexture(nil, "ARTWORK")
+        row.check:SetColorTexture(unpack(C.accent))
+        row.check:SetSize(6, 6)
+        row.check:SetPoint("LEFT", 8, 0)
+        row.text = Text(row, "", "GameFontHighlightSmall")
+        row.text:SetPoint("LEFT", 20, 0)
+        row.text:SetPoint("RIGHT", -6, 0)
+        row.text:SetJustifyH("LEFT")
+        row:SetScript("OnClick", function(self)
+            f:Hide()
+            if self.item and self.item.pick then self.item.pick() end
+        end)
+        f.rows[i] = row
+    end
+    for i, row in ipairs(f.rows) do
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 4, -top - (i - 1) * LIST_ROW)
+        row:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+    end
+    f.bar:ClearAllPoints()
+    f.bar:SetPoint("TOPRIGHT", -4, -top)
+    f.bar:SetPoint("BOTTOMRIGHT", -4, 4)
+    -- start with the picked one in view
+    local at = 0
+    for i, item in ipairs(items) do if item.on then at = i end end
+    f.offset = 0
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
+    f.catcher:Show()
+    f:Show()
+    f.Scroll(at - floor(f.shown / 2))
+    return f
+end
+
 function T.Dropdown(parent, width, keys, labels, getter, setter)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 24)
@@ -319,7 +461,14 @@ function T.Dropdown(parent, width, keys, labels, getter, setter)
     Disabler(b, { b })
     b:SetScript("OnClick", function(self)
         if self.disabled then return end
-        if MenuUtil and MenuUtil.CreateContextMenu then
+        if T.GamePadMode() then
+            local items = {}
+            for _, k in ipairs(self.keys) do
+                items[#items + 1] = { label = self.menuLabels and self.menuLabels[k] or label(k),
+                    on = self.getter() == k, pick = function() choose(k) end }
+            end
+            T.OpenList(self, items, self.menuTitle)
+        elseif MenuUtil and MenuUtil.CreateContextMenu then
             MenuUtil.CreateContextMenu(self, function(_, root)
                 if self.menuTitle then root:CreateTitle(self.menuTitle) end
                 if self.menuScroll and root.SetScrollMode then root:SetScrollMode(self.menuScroll) end

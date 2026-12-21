@@ -72,11 +72,15 @@ function Methods:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
 function Methods:GetStringWidth() return #(self.__text or "") * 6 end
 function Methods:SetSize(w, h) self.__w, self.__h = w, h end
 function Methods:SetWidth(w) self.__w = w end
+function Methods:SetAllPoints(other) if type(other) == "table" and other.__w then self.__w, self.__h = other.__w, other.__h end self.__allPoints = other end
 function Methods:SetHeight(h) self.__h = h end
 function Methods:GetWidth() return self.__w end
 function Methods:GetHeight() return self.__h end
 function Methods:GetEffectiveScale() return 1 end
-function Methods:GetFrameLevel() return 1 end
+function Methods:GetFrameLevel() return self.__level or 1 end
+function Methods:SetFrameLevel(l) self.__level = l end
+function Methods:GetFrameStrata() return self.__strata or "MEDIUM" end
+function Methods:SetFrameStrata(s) self.__strata = s end
 function Methods:SetPoint(...) self.__points = self.__points or {} table.insert(self.__points, { ... }) end
 function Methods:ClearAllPoints() self.__points = {} end
 function Methods:GetName() return self.__name end

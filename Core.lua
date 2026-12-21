@@ -2156,11 +2156,25 @@ local function MinimapIsRound()
     return shape == nil or shape == "ROUND"
 end
 
+-- The lines' frame is anchored to the minimap but not its child: FarmHud (and the like) move the
+-- minimap into a big overlay in the middle of the screen and leave its children where they were,
+-- so a child would keep drawing in the corner. Anchored, it goes along; its strata, level and
+-- whether it shows follow the minimap's.
+local function FollowMinimap(f)
+    local strata = Minimap:GetFrameStrata()
+    if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+    local level = Minimap:GetFrameLevel() + 5
+    if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
+    local a = Minimap:IsVisible() and 1 or 0
+    if f:GetAlpha() ~= a then f:SetAlpha(a) end
+end
+GP.FollowMinimap = FollowMinimap
+
 function GP:SetupMinimap()
     if self.mm or not Minimap then return end
-    local f = CreateFrame("Frame", nil, Minimap)
+    local f = CreateFrame("Frame", nil, MinimapCluster or Minimap:GetParent() or UIParent)
     f:SetAllPoints(Minimap)
-    f:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+    FollowMinimap(f)
     f.pool = LinePool(f, "ARTWORK")
     f.dots = DotPool(f, "ARTWORK")
     f.ring = LinePool(f, "ARTWORK")
@@ -2172,6 +2186,7 @@ function GP:SetupMinimap()
         frame.wait = frame.wait - elapsed
         if frame.wait > 0 then return end
         frame.wait = 0.03
+        FollowMinimap(frame)
         self:DrawMinimap()
         frame.speedWait = frame.speedWait - 1
         if frame.speedWait <= 0 then
@@ -2224,7 +2239,9 @@ function GP:DrawMinimap(force)
     local pool = f.pool
     local db = self.db
     local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
-    local half = Minimap:GetWidth() / 2
+    -- in the lines' frame's own units (its scale isn't the minimap's when FarmHud has moved it)
+    local fw = f:GetWidth()
+    local half = ((fw and fw > 0) and fw or Minimap:GetWidth()) / 2
     self:DrawRange(force, radius, half)
     if not (db and db.minimap) then
         if f.drew then

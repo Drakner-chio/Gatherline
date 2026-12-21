@@ -209,3 +209,21 @@ prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
   worked out keeps its last entry. No character or account names (who shared it comes from the
   Foreverline login). Change the format → bump `FOREVERLINE_FORMAT` and tell the Foreverline side.
 - `GP.FOREVERLINE_LIVE = true` since 1.12.1: the app is out, routes show at app.foreverline.de/routes (for members of the group's Discord).
+
+## 1.13.0: world marker, GatherMate2 icons and filter, water, one stop at a time
+
+- `WorldMarker.lua`: when Shortest Path's user waypoint (C_Map.GetUserWaypoint, super-tracked) is within
+  `MARKER_NEAR` yards of the stop ahead, a small icon frame sits left of `SuperTrackedFrame.Icon`
+  (Shortest Path paints its pin there). Not while `C_Navigation.WasClampedToScreen()`. `db.worldMarker`,
+  `/gl marker`. Only one marker exists: the game gives a screen position for the tracked waypoint only.
+- `GP:NodeIcon(kind, name)`: GatherMate2's `nodeTextures[kind][nodeIDs[kind][name]]`, else the search
+  spell's icon. `StopLabels` returns a 4th value, the main node name per stop (`nav.mainAt`, `st.name`).
+- `GP:HiddenInGatherMate`: `GatherMate2.db.profile.filter[kind][id] == false`; `ZoneNodes` entries get
+  `gmHidden`, Select all on New route leaves them out.
+- `AddNode` keeps `route.drawn` (legs via `SplitLegs`), only the new legs straight; `route.newLegs`,
+  `GP:WalkNewLegs()` walks them in a job when none runs. `GP:NoteNewNode` says so in chat (once a minute
+  per route).
+- `navAhead` default 1 (migrated once, `db.navAheadOne`): Shortest Path's marker reads only our title.
+- Water: `Walk.InWater(mapID, x, y)` reads the walking map's base cell (value 2 = water), cached per spot.
+  `db.skipWater` (default on): `CollectNodes`/`AddNode` leave them out (`GP.lastWet`, `route.wet`, note in
+  `TabooNote`); off: `nav.labels[i]` get "(in water)".

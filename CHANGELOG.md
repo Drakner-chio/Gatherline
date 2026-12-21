@@ -2,6 +2,8 @@
 
 ## v1.13.0
 
+- **The stop in the world:** while you ride a route, the stop you head for gets its node's icon beside
+  the game's marker in the world (grey if it's likely been picked). `/gl marker` turns it off and on.
 - **Nodes in water:** a new switch on New route, *Leave out nodes in water* (on to start with), keeps
   nodes you'd have to swim to out of the route, so it stays on land (in Azshara's bay, say). The
   route's note says how many were left out. With it off they go in, and their stops say *(in water)*

@@ -51,7 +51,7 @@ GP.DEFAULTS = {
     nextColor = 1,
     navLaps = 0,           -- laps Start rides a route (0 = until you stop it)
     navReach = 30,         -- yards from a stop at which a ride moves on to the next
-    navAhead = 10,         -- stops handed to Shortest Path at once (its numbered pins)
+    navAhead = 1,          -- stops handed to Shortest Path at once (1: its marker reads only our stop count)
     navRespawn = 5,
     worldMarker = true,    -- name and icon of the stop ahead on the game's marker in the world (WorldMarker.lua)
     bagWarn = 4,           -- warn while riding when bags are down to this many free slots (0 = never)
@@ -80,7 +80,7 @@ GP.RANGES = {
     sight = { 0, 200 },
     navLaps = { 0, 99 },
     navReach = { 15, 150 },
-    navAhead = { 2, 25 },
+    navAhead = { 1, 25 },
     navRespawn = { 0, 30 },
     bagWarn = { 0, 20 },
 }
@@ -130,6 +130,12 @@ function GP:LoadSettings()
             end
         end
         db.arrowsReverse = false
+    end
+    -- (before 1.13.0 Shortest Path got 10 stops at a time, and its marker said "Stop 1 of 10" beside
+    -- our own "13/55": one stop at a time now, so only ours shows; once, a setting chosen after stays)
+    if not db.navAheadOne then
+        db.navAheadOne = true
+        db.navAhead = 1
     end
     for _, k in ipairs({ "worldStyle", "minimapStyle" }) do
         local ok = false

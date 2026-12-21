@@ -3,9 +3,10 @@
 -- WoW Forever has the game's own marker in the world (Blizzard_QuestNavigation/SuperTrackedFrame):
 -- it stands over the map waypoint being followed, with its distance, wherever it is on screen.
 -- While you ride a route, Shortest Path Forever owns that waypoint and paints its own pin over the
--- marker's icon. When the waypoint is the stop you head for (not a bend of the way there),
--- Gatherline puts a small badge above the marker: the node's icon (GatherMate2's, else the search spell's)
--- and what stands there ("Iron Deposit x2"), grey if the smart laps think it's been picked.
+-- marker's icon, and writes the stop's name under it (Gatherline's own "13/55: Iron Deposit").
+-- When the waypoint is the stop you head for (not a bend of the way there), Gatherline puts the
+-- node's icon beside that pin (GatherMate2's, else the search spell's), grey if the smart laps
+-- think it's been picked. Not while the marker sits at the screen's edge (the stop is off screen).
 --
 -- Only one marker: the game keeps one waypoint, and only its place on screen is known (there's no
 -- way to put something over any other spot in the world). Gatherline never moves the waypoint or
@@ -34,7 +35,14 @@ local function Waypoint(mapID)
     return x, y
 end
 
--- What the badge should say now: icon, text, faded (or nil: no badge)
+-- At the screen's edge: the marker only points the way
+local function Clamped()
+    if not (C_Navigation and C_Navigation.WasClampedToScreen) then return false end
+    local ok, clamped = pcall(C_Navigation.WasClampedToScreen)
+    return ok and clamped or false
+end
+
+-- What the badge shows now: icon, text (for the tooltip and tests), faded (or nil: no badge)
 function GP:WorldMarkerState()
     if not (self.db and self.db.worldMarker) then return nil end
     local route = self.NavRoute and self:NavRoute()
@@ -44,6 +52,7 @@ function GP:WorldMarkerState()
     local cur
     for _, a in ipairs(s.ahead or {}) do if a.current then cur = a break end end
     if not cur then return nil end
+    if Clamped() then return nil end
     local wx, wy = Waypoint(route.mapID)
     if not wx then return nil end
     local w, h = self:MapYards(route.mapID)
@@ -60,13 +69,10 @@ local function Badge(parent)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(1, 1)
     local anchor = parent.Icon or parent
-    f:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
+    f:SetPoint("RIGHT", anchor, "LEFT", -4, 0)   -- beside Shortest Path's pin, clear of its writing
     f.icon = f:CreateTexture(nil, "OVERLAY")
-    f.icon:SetSize(22, 22)
-    f.icon:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.text:SetPoint("BOTTOM", f.icon, "TOP", 0, 3)
-    if f.text.SetShadowOffset then f.text:SetShadowOffset(1, -1) end
+    f.icon:SetSize(20, 20)
+    f.icon:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     f:Hide()
     badge, badgeParent = f, parent
     return f
@@ -76,17 +82,14 @@ function GP:UpdateWorldMarker()
     local frame = SuperTrackedFrame
     local icon, text, faded
     if frame then icon, text, faded = self:WorldMarkerState() end
-    if not text then
+    if not (text and icon) then
         if badge then badge:Hide() end
         return false
     end
     local b = Badge(frame)
     b.icon:SetTexture(icon)
-    b.icon:SetShown(icon ~= nil)
     if b.icon.SetDesaturated then b.icon:SetDesaturated(faded and true or false) end
-    b.text:SetText(text)
-    local c = faded and T.C.muted or T.C.gold
-    b.text:SetTextColor(c[1], c[2], c[3])
+    b.icon:SetAlpha(faded and 0.6 or 1)
     b:Show()
     return true
 end

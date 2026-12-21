@@ -2,6 +2,10 @@
 
 ## v1.13.0
 
+- **One count on the arrow:** Shortest Path Forever now gets one stop at a time, so its marker and
+  tracker read only Gatherline's own count ("13/55: Truesilver Deposit") instead of adding
+  "Stop 1 of 10" in front. *Guidance → Stops shown ahead* still lets you hand it more (for its numbered
+  pins on the map).
 - **Icons:** the Gathering HUD's card and compass show each stop's node with the same icon as on
   GatherMate2's maps.
 - **GatherMate2's filter:** on New route, *Select all* leaves out nodes you switched off in

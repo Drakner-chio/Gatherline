@@ -1474,7 +1474,7 @@ local function BuildRiding(p)
         function(v) GP.db.navAhead = v end,
         GP.RANGES.navAhead[1], GP.RANGES.navAhead[2], "", 1)
     T.Tooltip(refs.navAhead, "Stops shown ahead",
-        "How many stops Shortest Path Forever gets at a time: its numbered pins on the map, and the \"Stop 2 of 10\" in its tracker counts these. More are handed over as you go.")
+        "How many stops Shortest Path Forever gets at a time. 1 (the default): its marker and tracker read only Gatherline's count, like \"13/55: Iron Deposit\". More: its numbered pins on the map show the next ones, but it adds a count of its own (\"Stop 1 of 10\"). More are handed over as you go.")
     AddRefresher(refs.navAhead.Refresh)
     refs.navLaps = T.Slider(card, "Laps", 12, -74, 244,
         function() return GP.db.navLaps end,

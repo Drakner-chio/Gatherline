@@ -1243,6 +1243,8 @@ do
     PLAYER.x, PLAYER.y = StopXY(3)
     GP.db.arrowsReverse = false
     GP.db.navLabel = "number"
+    check(GP.db.navAhead == 1, "one stop at a time to start with")
+    GP.db.navAhead = 10   -- the chunked way, tested below
     check(GP:StartNav(route, 1), "start one lap")
     check(GP:IsNavigating(route) and fake.owner == "Gatherline", "riding, as Gatherline")
     local ahead = math.min(GP.db.navAhead, n + 1)
@@ -1470,6 +1472,22 @@ do
     check(GP.ui.navRespawn ~= nil, "Smart laps on the Guidance tab")
     Auctionator = nil
     GP.harvests = {}
+
+    -- one stop at a time (the default): only our count on Shortest Path's marker, the next sent on arrival
+    GP:StopNav()
+    GP.NAV_AHEAD = nil
+    GP.db.navAhead = 1
+    PLAYER.x, PLAYER.y = StopXY(3)
+    check(GP:StartNav(route, 1) and #fake.stops == 1, "one stop handed over")
+    local sentOne = fake.sent
+    PLAYER.x, PLAYER.y = 0.01, 0.01   -- far from every stop: still heading for it
+    Tick(); Tick()
+    check(fake.sent == sentOne, "not sent again while heading for it")
+    local first = fake.stops[1]
+    Arrive()
+    check(fake.sent == sentOne + 1 and #fake.stops == 1 and not Same(fake.stops[1].x, fake.stops[1].y, first.x, first.y),
+        "on arrival the next one")
+    GP.db.navAhead = 10
 
     -- deleting the route stops the ride
     GP:DeleteRoute(route)
@@ -2686,9 +2704,14 @@ do
     C_Map.GetUserWaypoint = function() return wp end
     C_SuperTrack = { IsSuperTrackingUserWaypoint = function() return true end }
     GP.hudStateAt = nil
+    local nodeIcon = GP.NodeIcon
+    GP.NodeIcon = function() return "Interface\\Icons\\test" end
     check(GP:UpdateWorldMarker(), "the waypoint is the stop: a badge")
     local icon, text = GP:WorldMarkerState()
     check(text and text ~= "", "it says what stands there: " .. tostring(text))
+    C_Navigation = { WasClampedToScreen = function() return true end }
+    check(not GP:UpdateWorldMarker(), "the marker at the screen's edge: none")
+    C_Navigation = nil
     wp.position = { x = cur.x + 0.05, y = cur.y }
     check(not GP:UpdateWorldMarker(), "the waypoint is a bend on the way: none")
     wp.position = { x = cur.x, y = cur.y }
@@ -2702,6 +2725,7 @@ do
     SuperTrackedFrame, C_SuperTrack = nil, nil
     C_Map.HasUserWaypoint, C_Map.GetUserWaypoint = nil, nil
     ShortestPathForever = oldSPF
+    GP.NodeIcon = nodeIcon
 end
 
 STEP("FarmHud: the minimap lines go with the minimap")

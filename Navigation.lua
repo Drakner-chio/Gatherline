@@ -8,7 +8,9 @@
 --
 -- The loop is a sequence of positions p = 1, 2, 3 ... The route's stop at p is
 -- counted from the stop you join at, in the direction the arrows point; p goes
--- on past the end of a lap into the next one. Shortest Path gets NAV_AHEAD
+-- on past the end of a lap into the next one (by default one at a time: then
+-- Shortest Path's marker reads our own "13/55: ..." and no count of its own; on
+-- arrival the next is sent at once). Shortest Path gets NAV_AHEAD
 -- positions from the one you're heading for; when you head for the last of
 -- them, they're sent again from there with the next ones behind. Riding past
 -- a stop (close to a later one) skips the ones before it, so you aren't sent
@@ -166,7 +168,7 @@ GP.NavStopEmpty = function(p) return nav ~= nil and Empty(p) end
 local function Send(p)
     local api = API()
     if not api then return false end
-    local ahead = max(2, GP.NAV_AHEAD or GP.db.navAhead or 10)
+    local ahead = max(1, GP.NAV_AHEAD or GP.db.navAhead or 1)
     local stops, chunk, skipped = {}, {}, {}
     local q, stop = p, min(nav.last, p + nav.n + ahead)
     while #chunk < ahead and q <= stop do
@@ -320,7 +322,7 @@ local function Tick()
             if skip >= nav.last then Finish() if api.CurrentStop(OWNER) then api.Cancel(OWNER) end return end
             NoteLap(skip + 1)
             Send(skip + 1)
-        elseif i >= nav.count and p < nav.last then
+        elseif i >= nav.count and nav.count > 1 and p < nav.last then
             Send(p)   -- heading for the last one it has: send it again with the next ones behind it
         end
         return

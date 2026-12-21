@@ -1,5 +1,13 @@
 # Gatherline
 
+## v1.13.1
+
+- **German client:** stops are called "Halt" everywhere now; "Wegpunkt" only means the waypoints that bend
+  a route. The message after drawing a no-go area is fully translated, and names match the game
+  (Zinnvorkommen, Southshore).
+- **Texts:** tooltips name the pages as they're labelled in the menu (My routes, Map & lines), and the
+  English texts use American spelling like the game.
+
 ## v1.13.0
 
 - **The stop in the world:** while you ride a route, the stop you head for gets its node's icon beside

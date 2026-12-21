@@ -1450,7 +1450,7 @@ local function ReversePairs(list)
 end
 GP.ReversePairs = ReversePairs
 
--- Which way a route is ridden on the map: true clockwise, false anticlockwise
+-- Which way a route is ridden on the map: true clockwise, false counterclockwise
 -- (nil for fewer than three stops). Map y grows southward, so a positive
 -- shoelace sum is clockwise as you see it.
 function GP:RouteClockwise(route)
@@ -2143,7 +2143,7 @@ function GP:FinishTaboo()
     EndDrawing(self)
     local n = #self:RoutesOn(mapID)
     Print(L["no-go area added in %s.%s"]:format(self:MapName(mapID),
-        n > 0 and " Your routes there are being worked out again to go round it." or ""))
+        n > 0 and L[" Your routes there are being worked out again to go round it."] or ""))
     if self.TabooTabInWindow then self:TabooTabInWindow(mapID) end
     return true
 end
@@ -2541,7 +2541,7 @@ local function Help()
     print("  |cffffd100/gl hud|r [compass|lens|card|preview]  " .. L["the gathering HUD: all, one part, or a preview"])
     print("  |cffffd100/gl tour|r [name]  " .. L["ride a tour (several routes, zone to zone)"])
     print("  |cffffd100/gl skill|r  " .. L["where to skill up your Herbalism and Mining"])
-    print("  |cffffd100/gl regrowth|r  " .. L["how soon nodes grew back, per zone (learnt)"])
+    print("  |cffffd100/gl regrowth|r  " .. L["how soon nodes grew back, per zone (learned)"])
     print("  |cffffd100/gl stats all|r  " .. L["all your routes, the one that brings the most first"])
     print("  |cffffd100/gl share|r, |cffffd100/gl import|r  " .. L["share the route shown in your zone / add one a friend shared"])
     print("  |cffffd100/gl walk|r  " .. L["test: yards on foot from you to the next stops"])
@@ -2634,7 +2634,7 @@ SlashCmdList.GATHERLINE = function(msg)
             print(("  |cffffd100%s|r, %s: %s"):format(e[1], e[2], e[3] and L["%s (seen %d times)"]:format(GP.FormatClock(e[3]), e[4])
                 or L["seen %d times so far"]:format(e[4])))
         end
-        if not any then print("  " .. L["nothing yet: it's learnt when you or your group gather a node again."]) end
+        if not any then print("  " .. L["nothing yet: it's learned when you or your group gather a node again."]) end
     elseif cmd == "share" then
         local route = GP:NavRoute() or GP:NavCandidate()
         if route then GP:ShareWindow(route) else Print(L["no route shown in your zone."]) end

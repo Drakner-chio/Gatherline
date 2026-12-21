@@ -201,8 +201,8 @@ local function BuildRoutes(p)
         T.Tooltip(r.turn, function() return L["Direction"] end, function()
             local cw = r.route and GP:RouteClockwise(r.route)
             if cw == nil then return L["Ride this loop the other way round."] end
-            return (cw and L["Ridden clockwise. Click to ride it anticlockwise: the arrows turn with it, and a ride on it carries on the new way."]
-                or L["Ridden anticlockwise. Click to ride it clockwise: the arrows turn with it, and a ride on it carries on the new way."])
+            return (cw and L["Ridden clockwise. Click to ride it counterclockwise: the arrows turn with it, and a ride on it carries on the new way."]
+                or L["Ridden counterclockwise. Click to ride it clockwise: the arrows turn with it, and a ride on it carries on the new way."])
         end)
         r.turn:SetPoint("RIGHT", r.draw, "LEFT", -4, 0)
         r.share = Action("share", "Share",
@@ -496,7 +496,7 @@ local function BuildNew(p, page)
         GP:RefreshConfig()
     end)
     T.Tooltip(only, "Only what I can gather",
-        "List only the herbs and ores your Herbalism or Mining is high enough for. The number after each node is the skill it needs, in the game's colours: red you can't gather yet, orange and yellow raise your skill, green a little, grey no more.")
+        "List only the herbs and ores your Herbalism or Mining is high enough for. The number after each node is the skill it needs, in the game's colors: red you can't gather yet, orange and yellow raise your skill, green a little, grey no more.")
     AddRefresher(function() only:SetOn(GP.db.onlyGatherable) end)
     refs.onlySwitch = only
 
@@ -992,8 +992,8 @@ end
 local function LineColor(parent, x, y, where, place)
     local key = where .. "RouteColor"
     local sw = Setting(parent, "Each route's own color", x, y, key,
-        where == "world" and "Draw each route on the world map in the color it has on the Routes tab. Turn this off to draw every route there in the color below."
-            or "Draw each route on the minimap in the color it has on the Routes tab. Turn this off to draw every route there in the color below.")
+        where == "world" and "Draw each route on the world map in the color it has on the My routes tab. Turn this off to draw every route there in the color below."
+            or "Draw each route on the minimap in the color it has on the My routes tab. Turn this off to draw every route there in the color below.")
     local swatch = Swatch(parent,
         function() return GP.db[where .. "Color"] end,
         function(_, r, g, b) GP:SetLineColor(where, r, g, b) end,
@@ -1073,7 +1073,7 @@ local function BuildDisplay(p)
     restore:SetPoint("TOPLEFT", 0, -454)
     T.Tooltip(restore, "Restore defaults", "Put every setting on this tab back as it was to start. Your routes are kept.")
     restore:SetScript("OnClick", function()
-        GP:Confirm(L["Put every setting on the Display tab back as it was to start? Your routes are kept."],
+        GP:Confirm(L["Put every setting on the Map & lines tab back as it was to start? Your routes are kept."],
             "Restore", function() GP:RestoreDefaults() end)
     end)
     refs.restoreDefaults = restore
@@ -1509,7 +1509,7 @@ local function BuildRiding(p)
     local card4 = Card(p, "On the map while you ride", 0, -220, PAGE_W, 90)
     refs.arrowsSwitch = Setting(card4, "Show arrows", 12, -30, "arrows",
         "Small arrows along every route's line, on the world map and the minimap, showing which way round to ride the loop.")
-    T.Note(card4, "Which way each route is ridden: the round arrow on its card (clockwise or anticlockwise); click it to turn the route round.", COL2, -30, PAGE_W - COL2 - 12)
+    T.Note(card4, "Which way each route is ridden: the round arrow on its card (clockwise or counterclockwise); click it to turn the route round.", COL2, -30, PAGE_W - COL2 - 12)
     refs.joinSwitch = Setting(card4, "Line to the route", 12, -60, "joinLine",
         "A dashed line on the minimap from you to the nearest point of a route showing in your zone, so you know where to join it. Gone once you're on the route.")
 
@@ -1522,7 +1522,7 @@ local function BuildRiding(p)
         "When you gather a node, Gatherline notes where. A stop whose nodes you all gathered within this many minutes is left out of the next laps, until they can be back. Nodes someone else took aren't known, so those stops stay in.")
     AddRefresher(refs.navRespawn.Refresh)
     refs.navLearn = Setting(card5, "Learn regrowth times", 12, -84, "navLearn",
-        "Gatherline notes how soon a node you (or your group) gathered was there to gather again, per zone, and skips stops no longer than that. Never longer than the minutes above. /gl regrowth shows what it has learnt.")
+        "Gatherline notes how soon a node you (or your group) gathered was there to gather again, per zone, and skips stops no longer than that. Never longer than the minutes above. /gl regrowth shows what it has learned.")
     refs.syncGroup = Setting(card5, "Gather with my group", COL2, -36, "syncGroup",
         "Gatherline users in your group tell each other what they gather: the laps then skip a stop your friend just picked clean too. Routes can be sent to them from Share.")
     T.Note(card5, "Each lap counts for the route's statistics; /gl stats shows them.", COL2, -72, PAGE_W - COL2 - 12)
@@ -1588,7 +1588,7 @@ local function BuildAbout(p)
     end)
 
     local card3 = Card(p, "Made from", 0, -304, PAGE_W, 150)
-    T.Note(card3, "Gatherline grew out of GatherPath Forever by severd8 (MIT licence), whose route solver it still uses. The walking search in Routing/ is Shortest Path Forever's, by cjber (GPL-3.0), and its walking maps come from Shortest Path Forever itself. So Gatherline is under GPL-3.0 too. The skill each herb and ore needs comes from GatherLite by Wuild (MIT licence). The ready-made no-go areas: elite camps from the CMaNGOS Classic database, hostile towns from Shortest Path Forever (both GPL-3.0).", 12, -30, PAGE_W - 24)
+    T.Note(card3, "Gatherline grew out of GatherPath Forever by severd8 (MIT license), whose route solver it still uses. The walking search in Routing/ is Shortest Path Forever's, by cjber (GPL-3.0), and its walking maps come from Shortest Path Forever itself. So Gatherline is under GPL-3.0 too. The skill each herb and ore needs comes from GatherLite by Wuild (MIT license). The ready-made no-go areas: elite camps from the CMaNGOS Classic database, hostile towns from Shortest Path Forever (both GPL-3.0).", 12, -30, PAGE_W - 24)
 end
 
 local TABS = {

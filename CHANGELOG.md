@@ -1,5 +1,11 @@
 # Gatherline
 
+## v1.15.0
+
+- **Blood of Heroes:** routes in the Western and Eastern Plaguelands can now include Blood of Heroes
+  (under *Treasure*). GatherMate2 and GatherLite don't record it, so Gatherline brings all its spawn
+  points itself.
+
 ## v1.14.0
 
 - **Ready for Shortest Path Forever 1.60:** its next version brings new walking maps; Gatherline reads

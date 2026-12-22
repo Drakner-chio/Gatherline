@@ -203,8 +203,44 @@ function GLS.Listen(added)
     GLS.listening = true
 end
 
-Sources.list = { GM, GLS }
-Sources.gathermate, Sources.gatherlite = GM, GLS
+---------------------------------------------------------------------------
+-- Built in: nodes neither addon records (Extra_Data.lua, from the Classic
+-- database), e.g. Blood of Heroes in the Plaguelands
+---------------------------------------------------------------------------
+local EX = { key = "builtin", name = "Gatherline", builtin = true }
+
+function EX.Available() return type(ns.EXTRA_NODES) == "table" and next(ns.EXTRA_NODES) ~= nil end
+
+function EX.Kinds()
+    local list = {}
+    for _, k in ipairs(GP.KINDS) do
+        if ns.EXTRA_NODES and ns.EXTRA_NODES[k] then list[#list + 1] = k end
+    end
+    return list
+end
+
+function EX.EachNode(mapID, kind, fn)
+    for name, maps in pairs(ns.EXTRA_NODES and ns.EXTRA_NODES[kind] or {}) do
+        local pts = maps[mapID]
+        if pts then
+            local shown = ns.L[name]
+            for i = 1, #pts - 1, 2 do fn(pts[i], pts[i + 1], shown) end
+        end
+    end
+end
+
+function EX.Zones(found)
+    for _, names in pairs(ns.EXTRA_NODES or {}) do
+        for _, maps in pairs(names) do
+            for mapID in pairs(maps) do found[mapID] = true end
+        end
+    end
+end
+
+function EX.Listen() end
+
+Sources.list = { GM, GLS, EX }
+Sources.gathermate, Sources.gatherlite, Sources.builtin = GM, GLS, EX
 
 ---------------------------------------------------------------------------
 -- All of them together
@@ -218,7 +254,13 @@ function Sources.Active()
     return list
 end
 
-function GP:HasNodeSource() return #Sources.Active() > 0 end
+-- GatherMate2 or GatherLite is there (our own few nodes alone don't count)
+function GP:HasNodeSource()
+    for _, s in ipairs(Sources.Active()) do
+        if not s.builtin then return true end
+    end
+    return false
+end
 
 -- A node's icon: GatherMate2's own, so it looks as on the minimap; else the search spell's
 function GP:NodeIcon(kind, name)
@@ -234,7 +276,9 @@ function GP:HiddenInGatherMate(kind, name) return GM.Hidden(kind, name) end
 -- "GatherMate2", "GatherLite" or "GatherMate2 and GatherLite"
 function GP:SourceNames()
     local n = {}
-    for _, s in ipairs(Sources.Active()) do n[#n + 1] = s.name end
+    for _, s in ipairs(Sources.Active()) do
+        if not s.builtin then n[#n + 1] = s.name end
+    end
     return table.concat(n, " + ")
 end
 

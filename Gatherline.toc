@@ -24,6 +24,7 @@ Foreverline.lua
 Sync.lua
 Skills_Data.lua
 Loot_Data.lua
+Extra_Data.lua
 Skills.lua
 Tours.lua
 Hud.lua

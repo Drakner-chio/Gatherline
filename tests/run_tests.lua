@@ -277,8 +277,20 @@ check(#nodes == 3, "Elwynn: Peacebloom, Silverleaf, Copper Vein")
 check(nodes[1].name == "Peacebloom" and nodes[1].count == 5 and nodes[1].kind == "Herb Gathering", "herbs first, by name")
 check(nodes[2].name == "Silverleaf" and nodes[2].count == 2)
 check(nodes[3].name == "Copper Vein" and nodes[3].kind == "Mining" and nodes[3].count == 3)
-local zones = GP:GatherZones()
+local zones = {}
+for _, z in ipairs(GP:GatherZones()) do
+    if z ~= 1422 and z ~= 1423 then zones[#zones + 1] = z end
+end
 check(#zones == 2 and zones[1] == E and zones[2] == W, "zones with nodes, by name")
+local plague = {}
+for _, z in ipairs(GP:GatherZones()) do plague[z] = true end
+check(plague[1422] and plague[1423], "the Plaguelands are there for Blood of Heroes")
+local boh = 0
+for _, n in ipairs(GP:ZoneNodes(1423)) do
+    if n.name == "Blood of Heroes" and n.kind == "Treasure" then boh = n.count end
+end
+check(boh > 50, "Blood of Heroes in the Eastern Plaguelands, built in")
+check(GP:SourceNames() == "GatherMate2", "our own nodes don't show as a source")
 check(GP:RouteName(E, { ["Herb Gathering"] = { Peacebloom = true } }) == "Peacebloom")
 check(GP:RouteName(E, { ["Herb Gathering"] = { Peacebloom = true, Silverleaf = true } }) == "Peacebloom and Silverleaf")
 check(GP:RouteName(E, { ["Herb Gathering"] = { Peacebloom = true, Silverleaf = true }, Mining = { ["Copper Vein"] = true } })

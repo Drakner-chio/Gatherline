@@ -165,6 +165,14 @@ database's gameobject and loot tables (groups and reference loot worked out, tim
 `Skills_Data.lua`'s `ns.NODE_EN` maps every language's node name to the English one. `GP:NodeValue(name)`
 prices it with `Auctionator.API.v1.GetAuctionPriceByItemID`.
 
+## Nodes neither addon records (1.15.0)
+
+`Extra_Data.lua` (`ns.EXTRA_NODES[kind][English name][uiMapID] = { x1, y1, x2, y2, ... }`) is made by
+`python3 tools/make_extra.py <ClassicDB.sql.gz> spf.py > Extra_Data.lua`: every spawn of the chests named in
+`WANTED` (now only Blood of Heroes), put into the zone it lies deepest in (SPF's `Data/Zones.lua`). In
+`Sources.lua` it's a third source (`Sources.builtin`, `builtin = true`): always there, but it doesn't count for
+`GP:HasNodeSource()` and isn't named in `GP:SourceNames()`. Names go through `L[]` (German in `Locale_deDE.lua`).
+
 ## Changing routes by hand (1.11.0, RouteEdit.lua)
 
 - `GP.routeEdit` (E) is the draft while the editor is open: `pts` (flat map positions), and per point

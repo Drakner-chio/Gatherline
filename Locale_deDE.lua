@@ -203,6 +203,7 @@ ns.TRANSLATIONS.deDE = {
     ["Ore"] = "Erz",
     ["Fishing"] = "Angeln",
     ["Treasure"] = "Schätze",
+    ["Blood of Heroes"] = "Blut von Helden",
     ["Gas"] = "Gas",
     ["Archaeology"] = "Archäologie",
     ["Logging"] = "Holz",

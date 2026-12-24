@@ -1,5 +1,6 @@
 ## Interface: 16001
 ## Title: |cff3fd0a0Gatherline|r
+## Category: Foreverline
 ## Notes: Gathering routes over the real ground, and a guide round them.
 ## Notes-deDE: Sammelrouten über das echte Gelände, und eine Führung drumherum.
 ## Author: Drakner-chio

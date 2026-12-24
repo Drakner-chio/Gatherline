@@ -1,5 +1,9 @@
 # Gatherline
 
+## v1.15.1
+
+- The addon now shows up in its own category in the AddOn list, together with the author's other addons.
+
 ## v1.15.0
 
 - **Blood of Heroes:** routes in the Western and Eastern Plaguelands can now include Blood of Heroes

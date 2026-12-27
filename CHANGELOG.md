@@ -1,5 +1,10 @@
 # Gatherline
 
+## v1.16.0
+
+- **Skill up?** asks what to skill when you have Herbalism and Mining: Herbalism alone, Mining alone, or
+  both in one zone. It remembers your last choice. In chat: `/gl skill herbs` or `/gl skill ore`.
+
 ## v1.15.1
 
 - The addon now shows up in its own category in the AddOn list, together with the author's other addons.

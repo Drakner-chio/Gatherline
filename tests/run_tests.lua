@@ -1903,6 +1903,26 @@ do
     local on = 0
     for _, sw in ipairs(GP.ui.kindSwitches) do if rawget(sw, "entry") and sw:IsShown() and sw:IsOn() then on = on + 1 end end
     check(on > 0 and ui.newZone.getter() == zones[1].mapID, "the best zone with its nodes picked")
+    -- both professions: a list asks which
+    GP.FAKE_RANKS = { ["Herb Gathering"] = 30, Mining = 40 }
+    Click(GP.ui.skillUp)
+    local menu = _G.GatherlineListMenu
+    check(menu and menu:IsShown() and #menu.items == 3, "with both: Herbalism, Mining, or both")
+    local mineItem
+    for _, it in ipairs(menu.items) do if it.label:find("Mining") then mineItem = it end end
+    check(mineItem ~= nil, "Mining is in the list")
+    mineItem.pick()
+    check(GP.db.skillUpFor == "Mining", "the choice is kept")
+    local mz = GP:SkillUpZones("Mining")
+    check(#mz >= 1 and ui.newZone.getter() == mz[1].mapID, "Mining alone: its best zone")
+    for _, z in ipairs(mz) do
+        for _, e in ipairs(z.nodes) do check(e.kind == "Mining", "Mining alone: only ores") end
+    end
+    menu:Hide()
+    SlashCmdList.GATHERLINE("skill herbs")
+    check(logHas("Herbs 30") or logHas("Herb"), "/gl skill herbs")
+    GP.FAKE_RANKS = { ["Herb Gathering"] = 30, Mining = 0 }
+    check(GP:PrintSkillUp("Mining") == nil and logHas("don't have"), "Mining alone without Mining: says so")
     GP.FAKE_RANKS = { ["Herb Gathering"] = 0, Mining = 0 }
     Click(GP.ui.skillUp)
     check(logHas("neither Herbalism nor Mining"), "no profession: says so")

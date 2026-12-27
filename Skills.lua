@@ -99,12 +99,23 @@ end
 ---------------------------------------------------------------------------
 -- Returns { { mapID, score, nodes = { { kind, name, count, colour } } } }, best first,
 -- and the ranks used ({ [kind] = rank } of the professions you have)
-function GP:SkillUpZones()
+-- The gathering professions you have: { [kind] = rank }
+function GP:SkillRanks()
     local ranks = {}
     for kind in pairs(self.SKILL_LINES) do
         local r = self:ProfessionRank(kind)
         if r and r > 0 then ranks[kind] = r end
     end
+    return ranks
+end
+
+GP.PROFESSION_NAMES = { ["Herb Gathering"] = "Herbalism", ["Mining"] = "Mining" }
+function GP:ProfessionName(kind) return L[self.PROFESSION_NAMES[kind] or kind] end
+
+-- only: one kind ("Herb Gathering" or "Mining") to skill up alone; nil for all you have
+function GP:SkillUpZones(only)
+    local ranks = self:SkillRanks()
+    if only then ranks = { [only] = ranks[only] } end
     local out = {}
     if not next(ranks) then return out, ranks end
     for _, mapID in ipairs(self:GatherZones()) do
@@ -141,8 +152,12 @@ end
 GP.SKILL_ZONES_SHOWN = 5
 
 -- Says where to skill up; returns the best zone and its useful nodes (nil if none)
-function GP:PrintSkillUp()
-    local zones, ranks = self:SkillUpZones()
+function GP:PrintSkillUp(only)
+    local zones, ranks = self:SkillUpZones(only)
+    if only and not next(ranks) then
+        Print(L["you don't have %s yet (or the game doesn't say)."]:format(self:ProfessionName(only)))
+        return nil
+    end
     if not next(ranks) then
         Print(L["you have neither Herbalism nor Mining yet (or the game doesn't say)."])
         return nil

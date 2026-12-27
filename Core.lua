@@ -2541,6 +2541,7 @@ local function Help()
     print("  |cffffd100/gl hud|r [compass|lens|card|preview]  " .. L["the gathering HUD: all, one part, or a preview"])
     print("  |cffffd100/gl tour|r [name]  " .. L["ride a tour (several routes, zone to zone)"])
     print("  |cffffd100/gl skill|r  " .. L["where to skill up your Herbalism and Mining"])
+    print("  |cffffd100/gl skill herbs|r, |cffffd100/gl skill ore|r  " .. L["only one of them"])
     print("  |cffffd100/gl regrowth|r  " .. L["how soon nodes grew back, per zone (learnt)"])
     print("  |cffffd100/gl stats all|r  " .. L["all your routes, the one that brings the most first"])
     print("  |cffffd100/gl share|r, |cffffd100/gl import|r  " .. L["share the route shown in your zone / add one a friend shared"])
@@ -2550,7 +2551,7 @@ end
 SLASH_GATHERLINE1 = "/gl"
 SLASH_GATHERLINE2 = "/gatherline"
 SlashCmdList.GATHERLINE = function(msg)
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
+    local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd == "" or cmd == "options" or cmd == "config" then
         GP:OpenConfig()
     elseif cmd == "new" then
@@ -2677,7 +2678,10 @@ SlashCmdList.GATHERLINE = function(msg)
         Print(#on == 0 and L["HUD off. |cffffd100/gl hud|r switches it on again."]
             or L["HUD: %s. |cffffd100/gl hud compass|lens|card|r switches a part."]:format(table.concat(on, ", ")))
     elseif cmd == "skill" or cmd == "skillup" then
-        GP:PrintSkillUp()
+        local a = (rest or ""):lower()
+        local only = (a:find("^herb") or a:find("^kr")) and "Herb Gathering"
+            or (a:find("^min") or a:find("^ore") or a:find("^berg") or a:find("^erz")) and "Mining" or nil
+        GP:PrintSkillUp(only)
     elseif cmd == "import" then
         GP:ShareWindow()
     elseif cmd == "walk" then

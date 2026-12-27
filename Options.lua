@@ -407,8 +407,8 @@ local function BuildNew(p, page)
     refs.paysButton = pays
     local skill = FlatButton(p, "Skill up?", 104)
     skill:SetPoint("RIGHT", pays, "LEFT", -6, 0)
-    skill:SetScript("OnClick", function()
-        local best = GP:PrintSkillUp()
+    local function SkillUp(only)
+        local best = GP:PrintSkillUp(only)
         if not best then return end
         -- that zone, with the nodes that still raise your skill picked
         newZone, picked = best.mapID, {}
@@ -419,9 +419,26 @@ local function BuildNew(p, page)
             end
         end
         GP:RefreshConfig()
+    end
+    GP.SkillUpFor = SkillUp
+    skill:SetScript("OnClick", function(self)
+        -- with both, ask which: one alone, or both in one zone
+        local ranks, kinds = GP:SkillRanks(), {}
+        for kind in pairs(ranks) do kinds[#kinds + 1] = kind end
+        if #kinds < 2 then return SkillUp() end
+        table.sort(kinds, function(a, b) return GP:ProfessionName(a) < GP:ProfessionName(b) end)
+        local last = GP.db.skillUpFor
+        local items = {}
+        for _, kind in ipairs(kinds) do
+            items[#items + 1] = { label = ("%s |cff8a8070%d|r"):format(GP:ProfessionName(kind), ranks[kind]),
+                on = last == kind, pick = function() GP.db.skillUpFor = kind; SkillUp(kind) end }
+        end
+        items[#items + 1] = { label = L["Both, in one zone"], on = last == "both",
+            pick = function() GP.db.skillUpFor = "both"; SkillUp() end }
+        T.OpenList(self, items, L["Skill up what?"])
     end)
     T.Tooltip(skill, "Skill up?",
-        "Looks through every zone for the herbs and ores that still raise your Herbalism or Mining (orange and yellow), lists the best zones in chat, and picks the best one here with those nodes on.")
+        "Looks through every zone for the herbs and ores that still raise your Herbalism or Mining (orange and yellow), lists the best zones in chat, and picks the best one here with those nodes on. With both professions, you choose: Herbalism alone, Mining alone, or both in one zone.")
     refs.skillUp = skill
 
     local LIST_H = 210 + (WINDOW_H - T.WINDOW.H)

@@ -1,4 +1,4 @@
--- Copied unchanged from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathCeiling.lua (commit ee567227 (1.60.1-beta.1+)),
+-- Copied unchanged from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathCeiling.lua (v1.61.3, commit 91c3f9e8),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace: it reads the ceilings (caves, overhangs) in Shortest Path Forever's format 4 walking maps.
 ---@class SPFNamespace

@@ -1,5 +1,11 @@
 # Gatherline
 
+## v1.16.1
+
+- **Walking search from Shortest Path Forever 1.61:** route lines on foot are straighter (less zigzag over
+  open ground), swims are timed by your own speed, and searches use less memory. Older Shortest Path
+  Forever versions still work.
+
 ## v1.16.0
 
 - **Skill up?** asks what to skill when you have Herbalism and Mining: Herbalism alone, Mining alone, or

@@ -1,4 +1,4 @@
--- Copied with changes only in Data() from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathGrid.lua (commit ee567227 (1.60.1-beta.1+)),
+-- Copied with changes only in Data() from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathGrid.lua (v1.61.3, commit 91c3f9e8),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace, reading the walking maps Shortest Path Forever loads (ShortestPathForeverPathData).
 ---@class SPFNamespace
@@ -45,11 +45,15 @@ end
 -- With Follow roads on, a yard off the road counts as 1.5 while a walk is chosen: a road is taken when it adds less
 -- than half again to the walk.
 local OFFROAD = 1.5
+-- The strongest Follow roads preference (Journey/Hazards.lua's ROAD_DETOUR_MAX, 200%, is the same limit). The
+-- second baked road edge set is chosen at this factor.
+local ROAD_MAX = 3
 
+local WEAK = { __mode = "v" }
 local TILE = 1600 / 3
 local SNAP = 6 -- cells searched around an off-grid endpoint
 local ZTOL = 10 -- an endpoint stands on a surface within this height (yd)
-local CHECK = 64 -- expansions between clock reads
+local CHECK = 16 -- expansions between clock reads
 
 local byte, floor, sqrt, huge, max, min, abs =
 	string.byte, math.floor, math.sqrt, math.huge, math.max, math.min, math.abs
@@ -271,6 +275,8 @@ local function State(map)
 			road = {}, -- [k] = road cells (local cell -> coverage), false when the cluster has none
 			roadEdges = {}, -- [k] = baked entrance edge ratios (RoadEdges.lua)
 			roadIn = {}, -- [k] = the same for the edges that reach a node, aligned with preceding()
+			roadStrong = {}, -- [k] = baked strongest-factor entrance edge ratios (RoadEdges.lua)
+			roadInStrong = {}, -- [k] = the same for the edges that reach a node, aligned with preceding()
 			nodeZ = {}, -- [id] = an entrance's stored height, kept after its cluster is released
 			nodeSteep = {}, -- [id] = whether its surface is steep ground
 		}
@@ -596,13 +602,13 @@ local function decodeLinks(st, k, val, z, at, links, s, pos, masks, last, lpos)
 		end
 		local floorMasks = 5 + 3 * (last - N)
 		for from = N, last - 1 do
-			if from % 64 == 0 then
+			if from % 16 == 0 then
 				slice()
 			end
 			directedMask(from, columns and byte(s, floorMasks + from - N) or masks[from + 1])
 		end
 		for i = 1, count do
-			if i % 64 == 0 then
+			if i % 16 == 0 then
 				slice()
 			end
 			directedMask(base[i], columns and byte(s, baseMasks + i - 1) or masks[base[i] + 1])
@@ -1031,11 +1037,19 @@ local function gridSize(val, at, links, back)
 	while capacity < #val do
 		capacity = capacity * 2
 	end
-	local bytes = capacity * 16 * 3 + 5 * 64
+	local bytes, seen = capacity * 16 * 3 + 5 * 64, 0
+	local function pause()
+		seen = seen + 1
+		if seen % 256 == 0 then
+			slice()
+		end
+	end
 	for _ in pairs(at) do
+		pause()
 		bytes = bytes + 64
 	end
 	for node, link in pairs(links) do
+		pause()
 		if node == "clearancePlanes" then
 			bytes = bytes + 128 + #link.masks
 			for _ in pairs(link) do
@@ -1047,12 +1061,14 @@ local function gridSize(val, at, links, back)
 			bytes = bytes + 128 + #link * 32
 			if node == "clearance" or node == "stands" then
 				for _ in pairs(link) do
+					pause()
 					bytes = bytes + 64
 				end
 			end
 		end
 	end
 	for _, link in pairs(back or {}) do
+		pause()
 		bytes = bytes + 128 + #link * 32
 	end
 	return bytes / 1024
@@ -1130,14 +1146,14 @@ local function grid(st, k)
 	if val == nil then
 		local m, z, at, links, back
 		val, m, z, at, links, back = decodeGrid(st, k)
-		-- Decoding may yield; only complete grids are published to concurrent searches.
+		local size = val and gridSize(val, at, links, back)
+		-- Decoding and sizing may yield; only complete grids are published to concurrent searches.
 		if st.val[k] ~= nil then
 			return grid(st, k)
 		end
 		if not val then
 			return false
 		end
-		local size = gridSize(val, at, links, back)
 		trim(st, size)
 		st.val[k], st.moves[k], st.z[k], st.at[k], st.links[k] = val, m, z, at, links
 		st.linksIn[k] = back
@@ -1222,6 +1238,7 @@ local function trimGraphs()
 		owner.graphIndex[oldest] = nil
 		owner.outDeg[oldest], owner.inBuilt[oldest], owner.baseBuilt[oldest] = nil, nil, nil
 		owner.roadEdges[oldest], owner.roadIn[oldest] = nil, nil
+		owner.roadStrong[oldest], owner.roadInStrong[oldest] = nil, nil
 		if owner.D.packed then
 			owner.D.graph[oldest + 1] = nil
 		end
@@ -1574,7 +1591,7 @@ local function buildInbound(st, k, roads)
 							end
 						end
 					end
-					if row % (GRAPH_ROW * 16) == 0 then
+					if row % (GRAPH_ROW * 8) == 0 then
 						slice()
 					end
 				end
@@ -1767,56 +1784,110 @@ local function roadClear(st, ax, ay, bx, by, length, off, routeFieldShare)
 	return field <= span * (off / length) + 1e-9 and field <= off + (span - length) * routeFieldShare + 1e-9
 end
 
+-- What an edge without baked ratios reads. A strong edge without them has nothing cheaper than the 1.5 walk.
+---@return number|false choice, number|false real
+local function defaultRatios(strong)
+	if strong then
+		return false, false
+	end
+	return OFFROAD, 1
+end
+
 -- RoadEdges.lua's edge ratios for cluster k: a default run is "=" and its length in two base64 symbols, any other
 -- edge is four symbols (preference and real ratio for walking, then for water walking). A ratio q is
--- 1 + q / 63 * (OFFROAD - 1); a default edge is OFFROAD and 1 in both modes.
-local function decodeRoadEdges(st, k)
-	local list = ns.RoadEdges and ns.RoadEdges[st.map]
-	local s = list and list[k + 1]
-	local ratios, e = {}, 0
-	if not s then
-		return ratios
-	end
-	local pos = 1
-	while pos <= #s do
-		if byte(s, pos) == 61 then -- "="
-			local n = num(s, pos + 1, 2)
-			pos = pos + 3
-			for _ = 1, n do
-				e = e + 1
-				ratios[e * 4 - 3], ratios[e * 4 - 2] = OFFROAD, 1
-				ratios[e * 4 - 1], ratios[e * 4] = OFFROAD, 1
+-- 1 + q / 63 * (limit - 1), where limit is the factor the set was baked at. An entrance's edges start at a
+-- position in that string and, inside a default run, some edges into it: start = position * 4096 + edges used.
+local function roadStarts(s, degree)
+	local starts, pos, used = {}, 1, 0
+	for i = 1, #degree do
+		starts[i] = pos * 4096 + used
+		local left = degree[i]
+		while left > 0 and pos <= #s do
+			if byte(s, pos) == 61 then -- "="
+				local run = num(s, pos + 1, 2) - used
+				if left < run then
+					used, left = used + left, 0
+				else
+					pos, used, left = pos + 3, 0, left - run
+				end
+			else
+				pos, left = pos + 4, left - 1
 			end
-		else
-			local a, b, c, d = B64[byte(s, pos)], B64[byte(s, pos + 1)], B64[byte(s, pos + 2)], B64[byte(s, pos + 3)]
-			pos = pos + 4
-			e = e + 1
-			ratios[e * 4 - 3] = 1 + a / 63 * (OFFROAD - 1)
-			ratios[e * 4 - 2] = 1 + b / 63 * (OFFROAD - 1)
-			ratios[e * 4 - 1] = 1 + c / 63 * (OFFROAD - 1)
-			ratios[e * 4] = 1 + d / 63 * (OFFROAD - 1)
 		end
 	end
-	return ratios
+	return starts
+end
+
+-- An entrance with nothing but default edges reads the same ratios as every other one with as many. Weak, so they
+-- go with the last cluster whose ratios hold them.
+local defaults = { [true] = setmetatable({}, WEAK), [false] = setmetatable({}, WEAK) }
+
+local function entranceRatios(s, start, count, limit, strong)
+	local choice, real = defaultRatios(strong)
+	local pos, used = floor(start / 4096), start % 4096
+	local r
+	for e = 1, count do
+		local a, b, c, d
+		if pos <= #s then
+			if byte(s, pos) == 61 then
+				used = used + 1
+				if used == num(s, pos + 1, 2) then
+					pos, used = pos + 3, 0
+				end
+			else
+				a, b, c, d = B64[byte(s, pos)], B64[byte(s, pos + 1)], B64[byte(s, pos + 2)], B64[byte(s, pos + 3)]
+				pos = pos + 4
+			end
+		end
+		if a and not r then
+			r = {}
+			for j = 1, e - 1 do
+				r[j * 4 - 3], r[j * 4 - 2], r[j * 4 - 1], r[j * 4] = choice, real, choice, real
+			end
+		end
+		if r then
+			r[e * 4 - 3] = a and 1 + a / 63 * (limit - 1) or choice
+			r[e * 4 - 2] = b and 1 + b / 63 * (limit - 1) or real
+			r[e * 4 - 1] = c and 1 + c / 63 * (limit - 1) or choice
+			r[e * 4] = d and 1 + d / 63 * (limit - 1) or real
+		end
+	end
+	if r then
+		return r, false
+	end
+	local same = defaults[strong][count]
+	if not same then
+		same = {}
+		for e = 1, count do
+			same[e * 4 - 3], same[e * 4 - 2], same[e * 4 - 1], same[e * 4] = choice, real, choice, real
+		end
+		defaults[strong][count] = same
+	end
+	return same, true
 end
 
 -- An entrance's edge ratios, aligned with adjacent(st, id): for edge e, the preference and real ratio with normal
--- swimming, then with water walking. Missing data is the default: OFFROAD and 1.
-local function roadEdges(st, id)
+-- swimming, then with water walking. With strong set, the walks chosen at ROAD_MAX, and false for an edge whose 1.5
+-- walk serves there too. The result may be shared: read it only.
+local function roadEdges(st, id, strong)
+	strong = strong and true or false
 	local k = floor(id / 4096)
-	local data = st.roadEdges[k]
+	local cache = strong and st.roadStrong or st.roadEdges
+	local data = cache[k]
 	if not data then
 		nodesOf(st, k)
-		-- Edge offsets come from the degrees: no entrance's edges are decoded to find another's ratios.
-		data = { ratios = decodeRoadEdges(st, k), at = {}, byId = {} }
-		local degree, offset = st.outDeg[k], 0
-		for i = 1, degree and #degree or 0 do
-			data.at[i] = offset
-			offset = offset + degree[i]
+		-- Each entrance's place comes from the degrees: no entrance's edges are decoded to find another's ratios.
+		local baked = ns.RoadEdges
+		if strong then
+			baked = ns.RoadEdgesStrong
 		end
+		local list = baked and baked[st.map]
+		local degree = st.outDeg[k]
+		local s = list and list[k + 1] or ""
+		data = { s = s, starts = roadStarts(s, degree or {}), byId = {} }
 		if degree then
-			st.roadEdges[k] = data
-			charge(st, k, arrayBytes(#data.ratios) + arrayBytes(#data.at))
+			cache[k] = data
+			charge(st, k, arrayBytes(#data.starts))
 		end
 	end
 	local cached = data.byId[id]
@@ -1824,19 +1895,12 @@ local function roadEdges(st, id)
 		return cached
 	end
 	local adj = adjacent(st, id)
-	local base = data.at[id % 4096 + 1] or 0
-	local r = {}
-	for e = 1, #adj / 3 do
-		local j = (base + e) * 4
-		r[e * 4 - 3] = data.ratios[j - 3] or OFFROAD
-		r[e * 4 - 2] = data.ratios[j - 2] or 1
-		r[e * 4 - 1] = data.ratios[j - 1] or OFFROAD
-		r[e * 4] = data.ratios[j] or 1
-	end
+	local start = data.starts[id % 4096 + 1] or 4096
+	local r, common = entranceRatios(data.s, start, #adj / 3, strong and ROAD_MAX or OFFROAD, strong)
 	-- Reading the edges may have released the cluster's graph, and these ratios with it.
-	if st.roadEdges[k] == data then
+	if cache[k] == data then
 		data.byId[id] = r
-		charge(st, k, 64 + arrayBytes(#r))
+		charge(st, k, common and 64 or 64 + arrayBytes(#r))
 	end
 	return r
 end
@@ -1844,14 +1908,16 @@ end
 -- An entrance's edge ratios aligned with preceding(st, id): the edges that reach it carry the ratio of their source's
 -- outbound edge into it, which is the only one the bake stores. A reverse search must not read the outbound list's
 -- ratios, whose length and order are its own.
-local function roadEdgesIn(st, id)
+local function roadEdgesIn(st, id, strong)
 	local k = floor(id / 4096)
-	local data = st.roadIn[k]
+	local cache = strong and st.roadInStrong or st.roadIn
+	local data = cache[k]
 	if data and data[id] then
 		return data[id]
 	end
 	local into = preceding(st, id)
 	local r = {}
+	local choice, real = defaultRatios(strong)
 	for e = 1, #into / 3 do
 		local v = into[e * 3 - 2]
 		local out = adjacent(st, v)
@@ -1862,18 +1928,18 @@ local function roadEdgesIn(st, id)
 				break
 			end
 		end
-		local ratios = index and roadEdges(st, v)
+		local ratios = index and roadEdges(st, v, strong)
 		local j = index and index * 4 or 0
-		r[e * 4 - 3] = ratios and ratios[j - 3] or OFFROAD
-		r[e * 4 - 2] = ratios and ratios[j - 2] or 1
-		r[e * 4 - 1] = ratios and ratios[j - 1] or OFFROAD
-		r[e * 4] = ratios and ratios[j] or 1
+		r[e * 4 - 3] = ratios and ratios[j - 3] or choice
+		r[e * 4 - 2] = ratios and ratios[j - 2] or real
+		r[e * 4 - 1] = ratios and ratios[j - 1] or choice
+		r[e * 4] = ratios and ratios[j] or real
 	end
 	if st.graphSize[k] then
-		data = st.roadIn[k]
+		data = cache[k]
 		if not data then
 			data = {}
-			st.roadIn[k] = data
+			cache[k] = data
 		end
 		data[id] = r
 		charge(st, k, 64 + arrayBytes(#r))
@@ -2191,7 +2257,7 @@ local function diagonalStep(st, gx, gy, dx, dy, water)
 	return steep(av, az, an, bv, bz, bn, st.cs * math.sqrt(2))
 end
 
--- A shortcut that gains height needs room to steer. A required narrow walk keeps its baked centreline.
+-- Search ties and endpoint shortcuts give a rising step room to steer. A required narrow walk keeps its centreline.
 local function dryBlocked(links, node, direction, layer, offCentre)
 	if links.clearancePlanes then
 		local planes = links.clearancePlanes
@@ -2251,12 +2317,32 @@ local function widerAscent(C, links, val, z, from, old, via, to)
 	return left and right and left + right < first + last
 end
 
+-- Whether global cell (gx, gy) or a cell around it is water. It may decode a neighbouring cluster.
+local function besideWater(st, gx, gy)
+	local C = st.C
+	local last, val
+	for x = max(gx - 1, 0), min(gx + 1, st.GX - 1) do
+		for y = max(gy - 1, 0), min(gy + 1, st.GY - 1) do
+			local k = floor(x / C) * st.ny + floor(y / C)
+			if k ~= last then
+				last, val = k, grid(st, k)
+			end
+			if val and val[(x % C) * C + y % C + 1] == 2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Every node one step (dx, dy) on from node of cluster k at global cell (gx, gy) lands on, as search() expands it:
 -- the base surface's own step, then each of the node's floor links with that offset. They go into outK and outN from
 -- index 1, and the count is returned. One step can land on several surfaces (a stair beside the drop off its side),
 -- and a caller following a walk keeps them all: the first alone can be another floor than the walk's (#1015). With
--- outC, each landing's cost goes there too: 0 for a walked step, a drop's whole yards otherwise.
-local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC, offCentre, outW, roomOnRise)
+-- outC, each landing's cost goes there too: 0 for a walked step, a drop's whole yards otherwise. pulled takes a dry
+-- base step whose centre line is not clear, unless water is beside it: the step is open, so the way round is inside its
+-- own two cells, and refusing it draws the walk off the navmesh more often than crossing it.
+local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC, offCentre, outW, roomOnRise, pulled)
 	local tx, ty = gx + dx, gy + dy
 	if tx < 0 or ty < 0 or tx >= st.GX or ty >= st.GY then
 		return 0
@@ -2308,14 +2394,20 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC, 
 			local vk = grid(st, k) --[[@as integer[] ]]
 			local zk, links = st.z[k], st.links[k]
 			local vt = grid(st, tk) --[[@as integer[] ]]
+			local zt = st.z[tk]
 			local steep = st.steep
 			local distance = math.sqrt(dx * dx + dy * dy) * st.cs
 			local clear = vt and vt[tlc + 1] ~= 0
 			if clear and direction and not water then
-				local wide = offCentre or (roomOnRise and st.z[tk][tlc + 1] > zk[node + 1])
-				clear = vk[node + 1] ~= 2 and vt[tlc + 1] ~= 2 and not dryBlocked(links, node, direction, 0, wide)
+				local wide = offCentre or (roomOnRise and zt[tlc + 1] > zk[node + 1])
+				clear = vk[node + 1] ~= 2
+					and vt[tlc + 1] ~= 2
+					and (
+						not dryBlocked(links, node, direction, 0, wide and not pulled)
+						or (pulled and not besideWater(st, gx, gy) and not besideWater(st, tx, ty))
+					)
 			end
-			if clear and (not steep or steep(vk, zk, node, vt, st.z[tk], tlc, distance)) then
+			if clear and (not steep or steep(vk, zk, node, vt, zt, tlc, distance)) then
 				count = 1
 				outK[1], outN[1] = tk, tlc
 				if outC then
@@ -2392,31 +2484,62 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC, 
 	return count
 end
 
--- Scratch for following every surface a walk can be on: the current set, the next one, and a step's landings.
+-- Scratch for following every surface a walk can be on: the current set, the next one, and a step's landings and costs.
 -- Kept per path, as a sliced job yields inside sight and toward and another job's path may run in between.
 local frontiers = setmetatable({}, { __mode = "k" })
 local function frontier(P)
 	local f = frontiers[P]
 	if not f then
-		f = { {}, {}, {}, {}, {}, {}, {}, {} }
+		f = { {}, {}, {}, {}, {}, {}, {}, {}, {} }
 		frontiers[P] = f
 	end
 	return f
 end
 
--- Add node n of cluster k at spent s to the first count entries of a set, keeping the least spent; returns the count.
-local function admit(setK, setN, setS, count, k, n, s)
+-- While P.trace is set, sight and toward record there which surface each crossing stepped from, so the ground under a
+-- drawn segment is the surfaces it was checked on. One id per node: cluster k, node n.
+---@class SPFPathTraceCrossing
+---@field at number -- fraction of the segment where the boundary was crossed
+---@field [number] number -- landing node id -> the node it stepped from
+---@class SPFPathTrace
+---@field [integer] SPFPathTraceCrossing -- one crossing per cell boundary, in travel order
+---@field last? number -- node id (cluster * NODES + node) of the surface the segment reached
+
+local NODES = 1048576
+
+-- Add node n of cluster k at spent s to the first count entries of a set, keeping the least spent and, when traced, the
+-- surface (fromK, fromN) that reached it so; returns the count.
+local function admit(setK, setN, setS, count, k, n, s, crossing, fromK, fromN)
+	local at = count + 1
 	for i = 1, count do
 		if setN[i] == n and setK[i] == k then
-			if s < setS[i] then
-				setS[i] = s
+			if s >= setS[i] then
+				return count
 			end
-			return count
+			at = i
+			break
 		end
 	end
-	count = count + 1
-	setK[count], setN[count], setS[count] = k, n, s
-	return count
+	setK[at], setN[at], setS[at] = k, n, s
+	if crossing then
+		crossing[k * NODES + n] = fromK * NODES + fromN
+	end
+	return max(at, count)
+end
+
+-- The surfaces a traced segment crosses between its end cells, in order: how far along it each cell's middle lies, and
+-- the surface's height and cover. The trace ends on the surface the segment reached (last).
+local function crossed(st, trace)
+	local list, id = {}, trace.last
+	for i = #trace, 1, -1 do
+		local k, n = floor(id / NODES), id % NODES
+		if i < #trace then
+			grid(st, k)
+			list[i] = { at = (trace[i].at + trace[i + 1].at) / 2, z = st.z[k][n + 1], depth = terrainDepth(st, k, n) }
+		end
+		id = trace[i][id]
+	end
+	return list
 end
 
 -- A path entry list built by Path.lua's refinement and drawn here. factor is a hazard profile's cost at an entry,
@@ -2439,8 +2562,9 @@ end
 ---@field roadFactor? number -- an off-road yard's cost while choosing a walk
 ---@field swim number? -- a water yard's cost in running yards, as the search charged it
 ---@field factor? fun(k: number, node: number): number -- a hazard profile's factor at an entry
+---@field trace? SPFPathTrace -- set only while smooth traces a drawn segment's crossed surfaces
 
--- A drawn step's time: its length on land at run speed, or at the map's swim in water, charged for the cell it enters
+-- A drawn step's time: its length on land at run speed, or at the walk's water cost, charged for the cell it enters
 -- as the walk itself is charged. Past the time of the walk it replaces, nil: string-pulling and the end chord turn a
 -- swim the route walked around away by this one rule (#742).
 ---@param swim number
@@ -2474,13 +2598,13 @@ end
 ---@return boolean
 local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 	local underground = P.depth and P.depth[a] ~= nil
-	local factor = limit and P.factor
+	local factor, trace = limit and P.factor, P.trace
 	local swim = P.swim or st.swim
 	local ax, ay, bx, by = P.x[a], P.y[a], P.x[b], P.y[b]
 	local dx, dy = bx - ax, by - ay
 	local sx, sy = dx > 0 and 1 or -1, dy > 0 and 1 or -1
 	local nx, ny = dx * sx, dy * sy
-	-- A shallow chord leaves the individual steps' centre lines. Narrow portals only certify those lines.
+	-- A shallow chord leaves the individual steps' centre lines. Floor links still test their off-centre bits.
 	local offCentre = not water and st.fmt >= 4 and nx ~= 0 and ny ~= 0 and nx ~= ny
 	-- The segment's own length in yards, the fraction of it one cell boundary crosses, and how far along it the last
 	-- crossing stood.
@@ -2489,7 +2613,7 @@ local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 	local at = 0.0
 	local x, y, ix, iy = ax, ay, 0, 0
 	local f = frontier(P)
-	local fk, fn, fs, gk, gn, gs, bk, bn = f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]
+	local fk, fn, fs, gk, gn, gs, bk, bn, costs = f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9]
 	fk[1], fn[1], fs[1] = P.k[a], P.n[a], 0.0
 	local count = 1
 	while ix < nx or iy < ny do
@@ -2506,11 +2630,16 @@ local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 			my, next2 = sy, (0.5 + iy) * invY
 		end
 		local reached = 0
+		local crossing = trace and { at = next2 }
+		if trace then
+			trace[#trace + 1] = crossing
+		end
 		for i = 1, count do
-			for j = 1, neighbours(st, fk[i], fn[i], x, y, mx, my, water, bk, bn, nil, offCentre, nil, true) do
+			for j = 1, neighbours(st, fk[i], fn[i], x, y, mx, my, water, bk, bn, costs, offCentre, nil, true, true) do
 				local nk, nn = bk[j], bn[j]
 				if
-					not (road and roadNode(st, nk, nn) == 0)
+					costs[j] == 0
+					and not (road and roadNode(st, nk, nn) == 0)
 					and not (factor and factor(nk, nn) > limit)
 					and (not P.depth or (terrainDepth(st, nk, nn) ~= nil) == underground)
 					and not parted(st, nk, nn)
@@ -2526,7 +2655,7 @@ local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 						spent = pace(swim, spent, (next2 - at) * span, grid(st, lk)[ln + 1] == 2, budget, ratio)
 					end
 					if spent then
-						reached = admit(gk, gn, gs, reached, nk, nn, spent)
+						reached = admit(gk, gn, gs, reached, nk, nn, spent, crossing, fk[i], fn[i])
 					end
 				end
 			end
@@ -2541,6 +2670,9 @@ local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 	end
 	for i = 1, count do
 		if fk[i] == P.k[b] and fn[i] == P.n[b] then
+			if trace then
+				trace.last = fk[i] * NODES + fn[i]
+			end
 			if not budget then
 				return true
 			end
@@ -2579,7 +2711,6 @@ local function dryCell(st, x, y)
 		return k, node
 	end
 end
-local sightCosts = {}
 
 -- A drawn line's end segments run off cell centres: from an endpoint itself, or to one. Walk the cells such a
 -- segment really crosses, from node of cluster k at the fractional global cell position (fx, fy) to (tx, ty),
@@ -2602,7 +2733,7 @@ local sightCosts = {}
 ---@return number|nil, number|boolean, number? -- reached surface or bare status, and complete connector time
 local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real, wk, wn, sightOnly, keepCover)
 	local underground = keepCover and terrainDepth(st, k, node) ~= nil
-	local factor = limit and P.factor
+	local factor, trace = limit and P.factor, P.trace
 	local roadFactor = not real and budget and P.roadFactor
 	local swim = P.swim or st.swim
 	local x, y, ex, ey = floor(fx), floor(fy), floor(tx), floor(ty)
@@ -2616,9 +2747,10 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 	local span, at = sqrt(dx * dx + dy * dy) * st.cs, 0.0
 	local f = frontier(P)
 	local fk, fn, fs, gk, gn, gs, bk, bn = f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]
-	local costs = sightOnly and sightCosts or nil
 	-- Optional endpoint shortcuts have the walking budget they replace. Required connectors are measured as real travel.
 	local roomOnRise = sightOnly or (budget ~= nil and not real)
+	-- Only a required connector may use a costed link: any other line would be drawn across a drop or a corner.
+	local costs = roomOnRise and f[9] or nil
 	fk[1], fn[1], fs[1] = k, node, 0.0
 	local count = 1
 	-- Once every surface's step is closed, the time of the line running on over cells with none.
@@ -2667,6 +2799,10 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 			local landed, kept = false, 0
 			-- The stretch up to this crossing lies in the cell being left, so it is charged as that cell.
 			local stretch = (reached - at) * span
+			local crossing = trace and { at = reached }
+			if trace then
+				trace[#trace + 1] = crossing
+			end
 			if not closed then
 				for i = 1, count do
 					local lk, ln = fk[i], fn[i]
@@ -2683,7 +2819,7 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 							local wet = grid(st, lk)[ln + 1] == 2
 							local paced = pace(swim, fs[i], stretch, wet, budget, ratio)
 							if paced then
-								kept = admit(gk, gn, gs, kept, nk, nn, paced)
+								kept = admit(gk, gn, gs, kept, nk, nn, paced, crossing, lk, ln)
 							end
 						end
 					end
@@ -2746,6 +2882,9 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 		end
 		if time then
 			if fk[i] == wk and fn[i] == wn then
+				if trace then
+					trace.last = wk * NODES + wn
+				end
 				return fk[i], fn[i], time
 			end
 			if not bestTime or time < bestTime then
@@ -2755,6 +2894,9 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 	end
 	if not best then
 		return nil, false
+	end
+	if trace then
+		trace.last = fk[best] * NODES + fn[best]
 	end
 	return fk[best], fn[best], bestTime
 end
@@ -2809,11 +2951,17 @@ local function peak(P, factor, first, last, limit)
 	return limit
 end
 
+-- How many entries that would shorten the line but are out of sight the pull looks past from each entry. More shorten
+-- the line by under 0.3%.
+local REFUSALS = 2
+
 -- Collapse a node path to its turns, then pull the string: the shortest line through the turns in which each pulled
 -- segment is in sight (#1024). Joining the furthest point in sight from each anchor is not the shortest line.
--- Water may only be crossed where the path itself swam, and neither a hazard profile's cost nor a pulled segment's own
--- time may be higher along the pulled segment than along the entries it replaces, so a walk drawn round a town stays
--- round it and a walk round a bay is not drawn across the water (#742).
+-- A pulled segment ignores clearance bits on dry base steps away from water and looks past a few entries hidden from
+-- its anchor; steps beside water, floor links and costed dry-walk links stay strict. Water may only be crossed where
+-- the path itself swam, and neither a hazard profile's cost nor a pulled segment's own time may be higher along the
+-- pulled segment than along the entries it replaces, so a walk drawn round a town stays round it and a walk round a
+-- bay is not drawn across the water (#742).
 ---@param P SPFPathPoints
 ---@param ends table? how the line is drawn from the start and to the goal (Path.lua): sx, sy and gx, gy, the points in
 --- cells; start(j) and goal(j), whether the segment between that point and entry j is clear; chord(), the one segment
@@ -2822,21 +2970,27 @@ end
 ---@return boolean startVia -- the line runs from the start through its end entry's centre, not straight from the point
 ---@return boolean goalVia -- the same at the goal
 ---@return number[] links -- links[i]: how many of the walk's first i entries are reached by a link alone
+---@return table<number, {at: number, z: number, depth?: number}[]> under -- the surfaces each drawn segment crosses,
+--- keyed by its end entry (n + 1 for the goal point)
 local function smooth(st, P, ends)
-	local PX, PY, SX, SY, PW, PR, PT = P.x, P.y, P.sx, P.sy, P.w, P.r, P.t
+	local PX, PY, PZ, SX, SY, PW, PR, PT = P.x, P.y, P.z, P.sx, P.sy, P.w, P.r, P.t
 	local factor = P.factor
 	local n = #PX
 	-- A step the walk can only take by a link (a fall off a ledge, or a teleport) changes height with no ground between:
 	-- the player walks level to the ledge or trigger and is then at the landing. So the line keeps both ends and no
-	-- pulled segment crosses one (a chord over it would be drawn as a slope the walk never stands on). D[i]: the links
-	-- among the walk's first i steps.
+	-- pulled segment crosses one (a chord over it would be drawn as a slope the walk never stands on). A costed dry
+	-- walk is a step round a corner, not a fall, and a boundary no pulled segment spans either. D[i]: the links among
+	-- the walk's first i steps; boundary[i] counts cover changes and costed dry links among them.
 	local D, PK, PN = { 0 }, P.k, P.n
 	local depth, boundary = P.depth, { 0 }
 	local dk, dn, dc, dw = {}, {}, {}, {}
 	for i = 2, n do
+		if i % 16 == 0 then
+			slice()
+		end
 		local ak, an, bk, bn = PK[i - 1], PN[i - 1], PK[i], PN[i]
 		local gx, gy = PX[i - 1], PY[i - 1]
-		local fell, walked = false, false
+		local fell, walked, bent = false, false, false
 		for j = 1, neighbours(st, ak, an, gx, gy, PX[i] - gx, PY[i] - gy, true, dk, dn, dc, nil, dw) do
 			if dk[j] == bk and dn[j] == bn then
 				-- A costed link the bake marks as a dry walk is a step round a corner, not a fall or a teleport.
@@ -2844,12 +2998,13 @@ local function smooth(st, P, ends)
 					fell = true
 				else
 					walked = true
+					bent = bent or dc[j] > 0
 				end
 			end
 		end
 		D[i] = D[i - 1] + ((fell and not walked) and 1 or 0)
 		local crosses = depth and ((depth[i] == nil) ~= (depth[i - 1] == nil))
-		boundary[i] = boundary[i - 1] + (crosses and 1 or 0)
+		boundary[i] = boundary[i - 1] + ((crosses or bent) and 1 or 0)
 	end
 	-- An entry off its cell's centre is joined to its neighbours by the walk's own steps, so it and they are kept.
 	local function off(i)
@@ -2897,7 +3052,7 @@ local function smooth(st, P, ends)
 	local function clear(a, b)
 		slice() -- a long walk measures many segments; each is one sight, and a sight may already slice to decode
 		local p, q = at[a] or 1, at[b] or n
-		-- No pulled segment spans a drop; the drop's own step joins its consecutive ledge and landing unchecked.
+		-- No pulled segment spans a drop or a costed dry-walk link; the link's own step joins its consecutive ends unchecked.
 		if D[q] > D[p] or boundary[q] > boundary[p] then
 			return false
 		end
@@ -2942,26 +3097,32 @@ local function smooth(st, P, ends)
 	end
 	-- Nodes are reached in order, so best[b] already holds the shortest line from every earlier node: a segment that
 	-- cannot shorten it needs no check, and an equal line from an earlier node (fewer points) is never replaced. From
-	-- each entry the line reaches forward until the first entry it checks out of sight, as the walk pulls the string;
+	-- each entry the line reaches forward past REFUSALS entries it checks out of sight, since one post hides one entry;
 	-- the start and goal points are each one segment checked on its own, so every one they clear counts.
 	local best, from = { 0 }, { 0 }
 	for b = 2, N do
 		best[b] = huge
 	end
 	for a = 1, N - 1 do
+		local refused = 0
 		for b = a + 1, N do
 			local d = best[a] + sqrt((X[a] - X[b]) ^ 2 + (Y[a] - Y[b]) ^ 2)
 			if d < best[b] - 1e-9 then
 				if b == a + 1 or clear(a, b) then
 					best[b], from[b] = d, a
 				elseif at[a] and at[b] then
-					break
+					refused = refused + 1
+					if refused > REFUSALS then
+						break
+					end
 				end
 			end
 		end
 	end
 	-- The first and last entries stand for the start and goal (Path.lua draws them from the points), so they are
 	-- always kept; any other entry kept is a corner of the line.
+	-- under[j]: the surfaces under the segment drawn to entry j, or to the goal point as n + 1.
+	local under = {}
 	local corners, b = {}, N
 	local startVia, goalVia = not start, not goal
 	while b > 0 do
@@ -2971,56 +3132,32 @@ local function smooth(st, P, ends)
 		elseif j and b > 1 and b < N then
 			startVia, goalVia = startVia or j == 1, goalVia or j == n
 		end
-		b = from[b]
+		local a = from[b]
+		if a > 0 then
+			local p, q = at[a], j or n + 1
+			if b > a + 1 then
+				P.trace = {}
+				clear(a, b)
+				under[q] = P.trace.last and crossed(st, P.trace)
+				P.trace = nil
+			elseif p and j and q > p + 1 then
+				local run = {}
+				for i = p + 1, q - 1 do
+					run[#run + 1] = { at = (i - p) / (q - p), z = PZ[i], depth = depth and depth[i] }
+				end
+				under[q] = run
+			end
+		end
+		b = a
 	end
 	local out = { 1 }
-	local function append(last)
-		local first = out[#out]
-		local dx, dy = PX[last] - PX[first], PY[last] - PY[first]
-		local steps = last - first
-		-- Only restore grades along the chord actually drawn, including its real endpoints.
-		local ax, ay = SX[first], SY[first]
-		local bx, by = SX[last], SY[last]
-		if first == 1 and not startVia then
-			ax, ay = E.sx, E.sy
-		end
-		if last == n and not goalVia then
-			bx, by = E.gx, E.gy
-		end
-		if steps > 1 and max(abs(dx), abs(dy)) == steps then
-			local x, y = dx / steps, dy / steps
-			local straight = true
-			for j = first + 1, last - 1 do
-				local cx, cy = SX[j], SY[j]
-				if
-					PX[j] ~= PX[first] + x * (j - first)
-					or PY[j] ~= PY[first] + y * (j - first)
-					-- Endpoint coordinates have been converted from world yards to cells.
-					or abs((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) > 1e-9
-				then
-					straight = false
-					break
-				end
-			end
-			if straight then
-				-- Nav stores base heights in two-yard steps and upper floors in whole yards.
-				local z = P.z
-				for j = first + 1, last - 1 do
-					if z[j] - z[j - 1] ~= z[j + 1] - z[j] then
-						out[#out + 1] = j
-					end
-				end
-			end
-		end
-		out[#out + 1] = last
-	end
 	for i = #corners, 1, -1 do
-		append(corners[i])
+		out[#out + 1] = corners[i]
 	end
 	if n > 1 then
-		append(n)
+		out[#out + 1] = n
 	end
-	return out, startVia, goalVia, D
+	return out, startVia, goalVia, D, under
 end
 
 -- The clusters around the player that Floor.lua follows the player's floor on, by map. Idle keeps them decoded; the
@@ -3251,6 +3388,7 @@ end
 ns.PathGrid = {
 	clock = clock,
 	tick = tick,
+	slice = slice,
 	Deadline = Deadline,
 	Expansions = Expansions,
 	State = State,
@@ -3295,6 +3433,7 @@ ns.PathGrid = {
 	SNAP = SNAP,
 	ZTOL = ZTOL,
 	OFFROAD = OFFROAD,
+	ROAD_MAX = ROAD_MAX,
 	FREE = FREE,
 	DX = DX,
 	DY = DY,

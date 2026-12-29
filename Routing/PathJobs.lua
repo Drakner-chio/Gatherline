@@ -1,4 +1,4 @@
--- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (commit ee567227 (1.60.1-beta.1+)),
+-- Copied (one change: ns.OnWalkError, marked "Gatherline:") from Shortest Path Forever (cjber, GPL-3.0-or-later), Routing/PathJobs.lua (v1.61.3, commit 91c3f9e8),
 -- https://github.com/cjber/shortest-path-forever. Gatherline uses its own copy, under its own
 -- namespace, reading the walking maps Shortest Path Forever loads (ShortestPathForeverPathData).
 ---@class SPFNamespace
@@ -16,21 +16,32 @@ local Grid, Search = ns.PathGrid, ns.PathSearch
 local clock, Deadline, Expansions = Grid.clock, Grid.Deadline, Grid.Expansions
 local start, scratch, Spare = Search.start, Search.scratch, Search.Spare
 
--- While a journey's search is running and no route is followed yet, the player is waiting on the first route, so a
--- frame slices at 12 client ms (other work, such as a services panel, keeps the route budget); once a route exists
--- it slices at Path.budget (2.5 ms), inside the 3 ms frame rule (#1080). 12 is the
--- lowest measured value on tests/journey_bench.lua ingame that brings Stormwind to Lakeshire under 3.5 client seconds;
--- higher values cost 3.1 to 3.4 ms worst frames without shortening it further.
-local NO_ROUTE_BUDGET = 12
+-- While a journey's search is running and no route is followed yet, the player is waiting on the first route, so the
+-- search takes this share of the player's own frame (other work, such as a services panel, keeps the route budget);
+-- once a route exists it slices at Path.budget (2.5 ms), inside the 3 ms frame rule (#1080). A share, not a time: a
+-- fast client draws more frames, so each needs less, and a fixed 12 ms more than halved its frame rate (#1805). 12 is
+-- the most a slow client gives: the lowest measured value on tests/journey_bench.lua ingame, a 26 ms frame, that
+-- brings Stormwind to Lakeshire under 3.5 client seconds. After NO_ROUTE_EASY ms of its own
+-- work, about three seconds, a search gets all 12: most are done by then, and at a third of a fast client's frame a
+-- trip across continents takes twice as long.
+local NO_ROUTE_SHARE, NO_ROUTE_MOST, NO_ROUTE_EASY = 1 / 3, 12, 1000
 local ROUTE_BUDGET = Path.budget
+-- Path work so far, for the report's journey timings: frames that ran a slice, and their milliseconds.
+Path.work = { frames = 0, cpu = 0 }
+-- Path.work.cpu when the queue last emptied or a route was last followed: the first route's search counts from here.
+local waitingSince = 0
 local function budget()
 	-- Specs replace Path.budget to steer slicing: a replacement is taken as written.
 	if Path.budget ~= ROUTE_BUDGET then
 		return Path.budget
 	end
 	if ns.JourneyPlan and not ns.JourneyPlan() and ns.JourneyStatus() then
-		return NO_ROUTE_BUDGET
+		if Path.work.cpu - waitingSince > NO_ROUTE_EASY then
+			return NO_ROUTE_MOST
+		end
+		return math.min(NO_ROUTE_MOST, math.max(ROUTE_BUDGET, 1000 / GetFramerate() * NO_ROUTE_SHARE))
 	end
+	waitingSince = Path.work.cpu
 	return ROUTE_BUDGET
 end
 
@@ -68,6 +79,7 @@ end
 -- sweep itself.
 local function drained()
 	drains = drains + 1
+	waitingSince = Path.work.cpu
 	if not waiting and not scheduled then
 		waiting = drains
 		Path.after(sweep, Path.linger)
@@ -98,9 +110,6 @@ local function schedule()
 		Path.after(pump)
 	end
 end
-
--- Path work so far, for the report's journey timings: frames that ran a slice, and their milliseconds.
-Path.work = { frames = 0, cpu = 0 }
 
 pump = function()
 	scheduled, pumped = false, true
@@ -171,9 +180,6 @@ pump = function()
 			-- A plain job waiting for a search callback gives up its queue slot until resumed.
 			job.paused = true
 		else
-			if points == "load" then
-				finish = 0
-			end
 			if job.front then
 				table.insert(queue, 1, job)
 			else
@@ -233,25 +239,26 @@ end
 -- on). callback(points, cost, job) or callback(nil, reason, job): points are { map, x, y, z } from the start to the
 -- goal, or to the reachable approach when a directed step to a known goal floor is blocked.
 -- points.wet is the drawn yards over water. Cost is the abstract route's real running yards, not the
--- smoothed polyline length; a swum grid yard counts as the data's swim (so routes keep out of water) unless
--- waterWalking, when water is ground. Hazards (Journey/Hazards.lua) affect which route is selected, not this cost.
+-- smoothed polyline length; a swum grid yard counts as waterCost, up to the data's own swim, which nil takes; 1 is
+-- walking on water. Between those two the cost of crossing clusters is a blend, a little under the walk's own.
+-- Hazards (Journey/Hazards.lua) affect which route is selected, not this cost.
 -- reason is "nodata", "outside", "offmesh", "unreachable" or "error". Returns a Cancel handle.
 ---@param map number
 ---@param from SPFPoint
 ---@param to SPFPoint
 ---@param callback fun(points: SPFWalkPoints?, cost: number|string, job: SPFPathJob)
----@param waterWalking? boolean
+---@param waterCost? number
 ---@param hazards? SPFHazards
 ---@param snapGoal? boolean|"blocked" True ends off-mesh goals on the grid. "blocked" keeps a clear off-mesh approach.
 ---@return SPFPathJob
-function Path.Find(map, from, to, callback, waterWalking, hazards, snapGoal)
+function Path.Find(map, from, to, callback, waterCost, hazards, snapGoal)
 	return enqueue({
 		draw = true,
 		map = map,
 		from = from,
 		to = to,
 		snapGoal = snapGoal,
-		waterWalking = waterWalking,
+		waterCost = waterCost,
 		hazards = hazards,
 		callback = callback,
 	})
@@ -262,10 +269,10 @@ end
 ---@param from SPFPoint
 ---@param to SPFPoint
 ---@param callback fun(points: SPFWalkPoints?, reason: string?, job: SPFPathJob)
----@param waterWalking? boolean
+---@param waterCost? number
 ---@param hazards? SPFHazards
 ---@return SPFPathJob
-function Path.FindCoarse(map, from, to, callback, waterWalking, hazards)
+function Path.FindCoarse(map, from, to, callback, waterCost, hazards)
 	return enqueue({
 		draw = true,
 		coarse = true,
@@ -273,7 +280,7 @@ function Path.FindCoarse(map, from, to, callback, waterWalking, hazards)
 		from = from,
 		to = to,
 		callback = callback,
-		waterWalking = waterWalking,
+		waterCost = waterCost,
 		hazards = hazards,
 	})
 end
@@ -284,11 +291,11 @@ end
 ---@param from SPFPoint
 ---@param to SPFPoint
 ---@param callback fun(cost: number?, reason: string?, job: SPFPathJob)
----@param waterWalking? boolean
+---@param waterCost? number
 ---@param hazards? SPFHazards
 ---@return SPFPathJob
-function Path.FindCost(map, from, to, callback, waterWalking, hazards)
-	local job = Path.Find(map, from, to, callback, waterWalking, hazards)
+function Path.FindCost(map, from, to, callback, waterCost, hazards)
+	local job = Path.Find(map, from, to, callback, waterCost, hazards)
 	job.costOnly, job.draw = true, nil
 	return job
 end
@@ -326,24 +333,24 @@ end
 
 -- callback(costs, reason, job) completes once; optional progress(costs, nil, job) runs after each slice.
 -- costs[i] is nil until settled, the real running-yard cost on the hazard-selected route afterwards, or false when
--- unreachable. job.radius
--- bounds every unsettled target, including a popped entrance whose expansion has not finished. Pause/Resume
--- retain the frontier. Missing data or an invalid source completes with all false plus a reason.
+-- unreachable. job.radius bounds the real yards of every unsettled target, including a popped entrance whose
+-- expansion has not finished. Pause/Resume retain the frontier. Missing data or an invalid source completes with all
+-- false plus a reason.
 ---@param map number
 ---@param from SPFPoint
 ---@param targets SPFPoint[]
 ---@param callback fun(costs: (number|false)[], reason: string?, job: SPFPathJob)
----@param waterWalking? boolean
+---@param waterCost? number
 ---@param reverse? boolean
 ---@param progress? fun(costs: (number|false)[], reason: nil, job: SPFPathJob)
 ---@param hazards? SPFHazards
 ---@return SPFPathJob
-function Path.FindMany(map, from, targets, callback, waterWalking, reverse, progress, hazards)
+function Path.FindMany(map, from, targets, callback, waterCost, reverse, progress, hazards)
 	return enqueue({
 		map = map,
 		from = from,
 		targets = targets,
-		waterWalking = waterWalking,
+		waterCost = waterCost,
 		hazards = hazards,
 		reverse = reverse,
 		progress = progress,

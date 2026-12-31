@@ -1372,6 +1372,29 @@ do
     Tick()
     check(fake.sent == before + 1, "sent once combat is over")
 
+    -- arriving in combat: Gatherline moves its own HUD on, Shortest Path gets it after the fight
+    do
+        local function HeadXY() local st = GP:HudState(); return st.ahead[1].x, st.ahead[1].y end
+        local hx, hy = HeadXY()
+        local was = fake.sent
+        IN_COMBAT = true
+        PLAYER.x, PLAYER.y = hx, hy
+        Tick()
+        local nx, ny = HeadXY()
+        check(not Same(nx, ny, hx, hy), "in combat at the stop: the HUD heads for the next one")
+        check(fake.sent == was and Same(fake.stops[fake.cur].x, fake.stops[fake.cur].y, hx, hy), "nothing handed over yet")
+        PLAYER.x, PLAYER.y = nx, ny
+        Tick()
+        local mx, my = HeadXY()
+        check(not Same(mx, my, nx, ny), "and on again at the next, still in combat")
+        PLAYER.x, PLAYER.y = -5, -5
+        Tick()
+        check(Same(HeadXY(), select(2, HeadXY()), mx, my), "away from it: stays")
+        IN_COMBAT = false
+        Tick()
+        check(fake.sent == was + 1 and Same(fake.stops[1].x, fake.stops[1].y, mx, my), "after the fight: handed over from there")
+    end
+
     -- /gl stop
     SlashCmdList.GATHERLINE("stop")
     check(not GP:IsNavigating() and fake.ended == "cancelled", "/gl stop ends the journey")

@@ -1,5 +1,11 @@
 # Gatherline
 
+## v1.16.2
+
+- **Riding on in combat:** when you reach a stop during a fight, the HUD's compass and lap card move on to
+  the next stop right away. Shortest Path Forever takes no new stops in combat, so its arrow follows once
+  the fight is over.
+
 ## v1.16.1
 
 - **Walking search from Shortest Path Forever 1.61:** route lines on foot are straighter (less zigzag over

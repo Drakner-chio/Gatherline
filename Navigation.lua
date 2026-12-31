@@ -287,6 +287,44 @@ local function Finish()
     end
 end
 
+-- In combat Shortest Path takes no new stops, so Gatherline rides on by itself:
+-- it notes arriving (within NAV_COMBAT_REACH, or db.navReach if wider, or a
+-- later stop within NAV_CATCH), moves the HUD, card and compass on to the next
+-- stop that isn't empty, and keeps it as pending: after the fight it's handed over.
+GP.NAV_COMBAT_REACH = 15
+local function NextFull(q)
+    for r = q, min(nav.last, q + GP.NAV_CATCH_AHEAD) do
+        if not Empty(r) then return r end
+    end
+    return q
+end
+local function MoveTo(q)
+    if q == nav.pos then return end
+    for r = (nav.pos or q) + 1, q - 1 do nav.skipped[r] = true end
+    nav.pos = q
+    if GP.RefreshConfig then GP:RefreshConfig() end
+end
+local function CombatStep()
+    if nav.pending then MoveTo(NextFull(nav.pending)) end
+    local p = nav.pos or 1
+    local px, py = GP.PlayerPos(nav.route.mapID)
+    if not px then return end
+    local w, h = Yards(nav.route.mapID)
+    local i = Index(p)
+    local dx, dy = (nav.points[2 * i - 1] - px) * w, (nav.points[2 * i] - py) * h
+    local reach = max(GP.db.navReach or 0, GP.NAV_COMBAT_REACH)
+    local at = dx * dx + dy * dy <= reach * reach and p or nil
+    local later = CatchUp(p)
+    if later and (not at or later > at) then at = later end
+    if not at then return end
+    if at >= nav.last then Finish() return end   -- the last stop: done (Shortest Path's line ends on it)
+    local q = NextFull(at + 1)
+    NoteLap(q)
+    MoveTo(q)
+    nav.pending, nav.refusedAt = q, nil
+end
+GP.NavCombatStep = function() if nav then CombatStep() end end
+
 local function Tick()
     if not nav then return end
     local api = API()
@@ -302,6 +340,8 @@ local function Tick()
         if api.CurrentStop(OWNER) then api.Cancel(OWNER) end
         Halt(); Print(L["%s changed. Click Start on it again to ride the new loop."]:format(route.name)) return
     end
+
+    if InCombat() then CombatStep() return end
 
     if nav.pending then
         if not Send(nav.pending) and nav.refusedAt and GetTime() - nav.refusedAt > GP.NAV_GIVE_UP then
